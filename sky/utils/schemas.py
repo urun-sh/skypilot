@@ -2004,6 +2004,16 @@ def get_config_schema():
                 'custom_user_data': {
                     'type': 'string',
                 },
+                # urun-sh fork: attach this EXISTING service account to every
+                # VM instead of skypilot-v1@, which SkyPilot creates and
+                # (re)grants compute.admin, storage.admin and
+                # serviceAccountUser. SkyPilot makes no IAM calls for it, so
+                # the VM holds only the roles its owner bound. Unset keeps the
+                # upstream behaviour (sky/provision/gcp/config.py).
+                'vm_service_account': {
+                    'type': 'string',
+                    'pattern': r'^[^@\s]+@[-a-z0-9.]+\.gserviceaccount\.com$',
+                },
                 'vpc_name': {
                     'oneOf': [
                         {

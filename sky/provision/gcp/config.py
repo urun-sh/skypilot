@@ -332,7 +332,18 @@ def _configure_iam_role(config: common.ProvisionConfig, crm, iam) -> dict:
     in google cloud storage.
 
     TODO: Allow the name/id of the service account to be configured
+
+    urun-sh fork: `gcp.vm_service_account` (provider_config
+    'vm_service_account') attaches that existing account instead, with no IAM
+    reads or writes: SkyPilot neither creates it nor grants it roles, so its
+    roles stay exactly what its owner bound. Unset keeps the upstream path.
     """
+    vm_service_account = config.provider_config.get('vm_service_account')
+    if vm_service_account:
+        logger.info('_configure_iam_role: using configured VM service '
+                    f'account {vm_service_account}')
+        return _service_account_iam_role(vm_service_account, config.node_config)
+
     project_id = config.provider_config['project_id']
     email = constants.SKYPILOT_SERVICE_ACCOUNT_EMAIL_TEMPLATE.format(
         account_id=constants.SKYPILOT_SERVICE_ACCOUNT_ID,
@@ -395,8 +406,15 @@ def _configure_iam_role(config: common.ProvisionConfig, crm, iam) -> dict:
                     f'Adding roles to service account {email}...')
         _add_iam_policy_binding(service_account, policy, crm, iam)
 
+    return _service_account_iam_role(service_account['email'],
+                                     config.node_config)
+
+
+def _service_account_iam_role(email: str,
+                              node_config: Dict[str, Any]) -> Dict[str, Any]:
+    """The node_config fragment that attaches `email` to the instance."""
     account_dict = {
-        'email': service_account['email'],
+        'email': email,
         # NOTE: The amount of access is determined by the scope + IAM
         # role of the service account. Even if the cloud-platform scope
         # gives (scope) access to the whole cloud-platform, the service
@@ -404,8 +422,8 @@ def _configure_iam_role(config: common.ProvisionConfig, crm, iam) -> dict:
         'scopes': ['https://www.googleapis.com/auth/cloud-platform'],
     }
     iam_role: Dict[str, Any]
-    if (instance_utils.get_node_type(
-            config.node_config) == instance_utils.GCPNodeType.TPU):
+    if (instance_utils.get_node_type(node_config) ==
+            instance_utils.GCPNodeType.TPU):
         # SKY: The API for TPU VM is slightly different from normal compute
         # instances.
         # See https://cloud.google.com/tpu/docs/reference/rest/v2alpha1/projects.locations.nodes#Node # pylint: disable=line-too-long

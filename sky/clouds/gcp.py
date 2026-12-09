@@ -754,6 +754,14 @@ class GCP(clouds.Cloud):
         if docker_run_options:
             resources_vars['docker_run_options'] = docker_run_options
         resources_vars['placement_policy'] = placement_policy
+        # urun-sh fork: see `vm_service_account` in sky/utils/schemas.py.
+        resources_vars['vm_service_account'] = (
+            skypilot_config.get_effective_region_config(
+                cloud='gcp',
+                region=region_name,
+                keys=('vm_service_account',),
+                default_value=None,
+                override_configs=resources.cluster_config_overrides))
 
         return resources_vars
 
