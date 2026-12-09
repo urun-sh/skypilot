@@ -118,28 +118,65 @@ class TestFetcherRows(unittest.TestCase):
         # The exactly-one-SKU contract (measured live 2026-10-22): the
         # vendor's _low_storage variant is the SAME 96GB Blackwell with
         # less disk; two rows for (RTXPRO6000, 1, region) made the
-        # runner's SKU pin refuse the whole lane. The BASE product wins;
-        # a region only the variant serves still yields ONE row.
+        # runner's SKU pin refuse the whole lane. The runner pins the
+        # _low_storage names, so that variant wins where it is stocked,
+        # the base wins over any other variant, and every region keeps
+        # exactly ONE row.
         inventory = _inventory(
             **{
                 'gpu_1x_pro_6000_blackwell_low_storage': _product(
                     name='gpu_1x_pro_6000_blackwell_low_storage',
+                    storage_gb=350,
                     regions=('us-east-1',)),
                 'gpu_1x_pro_6000_blackwell_high_ram': _product(
                     name='gpu_1x_pro_6000_blackwell_high_ram',
                     regions=('us-central-9',)),
             })
         rows = list(fetch_massed.iter_rows(inventory))
-        # The base serves BOTH regions, so the base wins EVERYWHERE:
-        # exactly one row per region, the variants never surface, and
-        # no region is dropped by the dedupe.
         per_region = {r[6]: r[0] for r in rows}
         self.assertEqual(per_region.get('us-east-1'),
-                         'gpu_1x_pro_6000_blackwell')
+                         'gpu_1x_pro_6000_blackwell_low_storage')
         self.assertEqual(per_region.get('us-central-9'),
                          'gpu_1x_pro_6000_blackwell')
         self.assertEqual(len(rows), 2)
-        self.assertEqual({r[0] for r in rows}, {'gpu_1x_pro_6000_blackwell'})
+
+    def test_low_storage_products_emit_their_own_name_at_every_count(self):
+        # Live 2026-12-09: the base 1x in us-east-1 only; every count of
+        # the _low_storage product in us-east-7 (Raleigh).
+        inventory = {
+            'gpu_1x_pro_6000_blackwell': _product(regions=('us-east-1',))
+        }
+        for count, cents, capacity in ((1, 219, 49), (2, 438, 24), (4, 876, 12),
+                                       (8, 1752, 6)):
+            name = f'gpu_{count}x_pro_6000_blackwell_low_storage'
+            inventory[name] = _product(
+                name=name,
+                description=f'{count}x RTX PRO 6000 (96GB)',
+                cents=cents,
+                storage_gb=350 * count,
+                capacity=capacity,
+                regions=('us-east-7',))
+        rows = self._rows(inventory)
+        self.assertEqual(rows[('gpu_1x_pro_6000_blackwell', 'us-east-1')][2], 1)
+        for count in (1, 2, 4, 8):
+            row = rows[(f'gpu_{count}x_pro_6000_blackwell_low_storage',
+                        'us-east-7')]
+            self.assertEqual(row[1], 'RTXPRO6000')
+            self.assertEqual(row[2], count)
+        self.assertEqual(len(rows), 5)
+
+    def test_a_base_restock_never_hides_the_low_storage_row(self):
+        inventory = _inventory(
+            **{
+                'gpu_1x_pro_6000_blackwell_low_storage': _product(
+                    name='gpu_1x_pro_6000_blackwell_low_storage',
+                    storage_gb=350,
+                    regions=('us-east-1', 'us-central-9')),
+            })
+        rows = list(fetch_massed.iter_rows(inventory))
+        self.assertEqual({r[0] for r in rows},
+                         {'gpu_1x_pro_6000_blackwell_low_storage'})
+        self.assertEqual(len(rows), 2)
 
 
 class TestZeroStockCrossCheck(unittest.TestCase):
@@ -167,13 +204,72 @@ class TestProvisionerLaunch(unittest.TestCase):
 
     def _config(self,
                 instance_type='gpu_1x_pro_6000_blackwell',
-                public_key='ssh-ed25519 AAAA real-material'):
+                public_key='ssh-ed25519 AAAA real-material',
+                disk_size=None):
         node_config = {'InstanceType': instance_type}
         if public_key is not None:
             node_config['PublicKey'] = public_key
+        if disk_size is not None:
+            node_config['DiskSize'] = disk_size
         record = mock.Mock()
         record.node_config = node_config
         return record
+
+    def _launchable_client(self, inventory):
+        client = mock.Mock()
+        client.list_instances.return_value = []
+        client.list_gpu_inventory.return_value = inventory
+        client.ensure_ssh_key.return_value = 'urun-skypilot'
+        client.default_image_id.return_value = 7
+        client.launch_instance.return_value = 'uuid-1'
+        client.wait_until_booted.return_value = {
+            'uuid': 'uuid-1',
+            'ip': '1.2.3.4',
+            'os_booted': 1,
+        }
+        return client
+
+    def _launch(self, client, instance_type, disk_size):
+        with mock.patch.object(provision, '_client', return_value=client):
+            return provision.run_instances(
+                region='us-east-7',
+                cluster_name='c',
+                cluster_name_on_cloud='urun-massed-e2e',
+                config=self._config(instance_type=instance_type,
+                                    disk_size=disk_size),
+            )
+
+    def test_disk_within_product_storage_launches_the_low_storage_product(self):
+        name = 'gpu_2x_pro_6000_blackwell_low_storage'
+        client = self._launchable_client(
+            {name: _product(name=name, storage_gb=700)})
+        record = self._launch(client, name, 700)
+        self.assertEqual(record.head_instance_id, 'uuid-1')
+        client.launch_instance.assert_called_once_with(
+            image_id=7,
+            product_name=name,
+            region_name='us-east-7',
+            instance_name='urun-massed-e2e',
+            ssh_key_names=['urun-skypilot'],
+        )
+
+    def test_disk_over_product_storage_refuses_before_any_side_effect(self):
+        name = 'gpu_1x_pro_6000_blackwell_low_storage'
+        client = self._launchable_client(
+            {name: _product(name=name, storage_gb=350)})
+        with self.assertRaisesRegex(utils.MassedError,
+                                    r'disk_size=351GB exceeds .*350'):
+            self._launch(client, name, 351)
+        client.ensure_ssh_key.assert_not_called()
+        client.launch_instance.assert_not_called()
+
+    def test_unknown_product_storage_refuses(self):
+        name = 'gpu_1x_pro_6000_blackwell_low_storage'
+        for inventory in ({}, {name: _product(name=name, storage_gb=None)}):
+            client = self._launchable_client(inventory)
+            with self.assertRaisesRegex(utils.MassedError, 'cannot verify'):
+                self._launch(client, name, 256)
+            client.launch_instance.assert_not_called()
 
     def test_launch_passes_product_name_and_registered_ssh_key(self):
         client = mock.Mock()
