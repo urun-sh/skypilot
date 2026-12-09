@@ -266,8 +266,16 @@ def iter_rows(inventory: Dict[str, Dict[str, Any]]) -> Iterator[List[Any]]:
     the runner's SKU pin refuses anything but exactly one ("a claim must
     launch against exactly one SKU at one price" — measured live, the
     first massed E2E claims died at the budget quote). One row per
-    (accelerator, count, region): the BASE product (no variant suffix)
-    wins; a group with no base falls to the cheapest variant.
+    (accelerator, count, region): the ``_low_storage`` variant wins, then
+    the BASE product (no variant suffix), then the cheapest variant.
+
+    Why the variant beats the base: the runner pins RTXPRO6000 to the
+    ``gpu_<N>x_pro_6000_blackwell_low_storage`` names (live 2026-12-09:
+    49/24/12/6 boxes at 1x/2x/4x/8x in us-east-7 against 1/0/0/0 of the
+    base), and its SKU match is by name CONTAINMENT, so the base name can
+    never be pinned alone. If the base won in a region, a base restock
+    there would hide the pinned rows and refuse every launch the variant
+    could serve.
     """
     rows: List[List[Any]] = []
     for product_name, product in (inventory or {}).items():
@@ -281,11 +289,13 @@ def iter_rows(inventory: Dict[str, Dict[str, Any]]) -> Iterator[List[Any]]:
         if len(group) == 1:
             yield group[0]
             continue
+        preferred = next(
+            (r for r in group if str(r[0]).endswith('_low_storage')), None)
         base = next(
             (r for r in group
              if not any(str(r[0]).endswith(s) for s in _VARIANT_SUFFIXES)),
             None)
-        yield base or min(group, key=lambda r: float(r[5]))
+        yield preferred or base or min(group, key=lambda r: float(r[5]))
 
 
 def verify_zero_stock(inventory: Dict[str, Dict[str, Any]],

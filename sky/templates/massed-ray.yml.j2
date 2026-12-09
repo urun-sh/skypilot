@@ -17,6 +17,11 @@
 #     volatile and is re-resolved live by image NAME on every launch.
 #     There is no OS variable: every lane deployment boots the stock
 #     Ubuntu Server image with NVIDIA drivers.
+#   * node_config carries DiskSize = the requested disk_size. The launch
+#     API takes no disk size (each product ships a fixed storage_gb), so
+#     it is never sent; the provisioner refuses a launch whose DiskSize
+#     exceeds the product's storage_gb instead of silently booting a
+#     smaller disk than requested.
 #
 # The public key is NOT threaded here as a value: `configure_ssh_info`
 # substitutes the literal below, and the provisioner refuses the literal
@@ -47,6 +52,7 @@ available_node_types:
 {%- endif %}
     node_config:
       InstanceType: {{instance_type}}
+      DiskSize: {{disk_size}}
       PublicKey: |-
         skypilot:ssh_public_key_content
 

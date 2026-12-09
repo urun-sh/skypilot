@@ -113,6 +113,53 @@ def _find_by_name(client: 'utils.MassedClient',
     return None
 
 
+def _requested_disk_gb(node_config: Dict[str, Any]) -> Optional[int]:
+    """The template's DiskSize (the resources' disk_size), or None when
+    the node_config carries none."""
+    raw = node_config.get('DiskSize')
+    if raw is None or str(raw).strip() == '':
+        return None
+    try:
+        value = int(str(raw).strip())
+    except ValueError as exc:
+        raise utils.MassedError(
+            f'node_config DiskSize {raw!r} is not a whole number of GB'
+        ) from exc
+    return value if value > 0 else None
+
+
+def _refuse_disk_over_product_storage(client: 'utils.MassedClient',
+                                      product_name: str, disk_gb: int) -> None:
+    """Refuse a launch whose requested disk exceeds the product's storage.
+
+    The launch API takes no disk size: every product ships a fixed
+    ``storage_gb`` (``gpu_1x_pro_6000_blackwell_low_storage`` is 350 GB,
+    the 2x/4x/8x variants 350 GB per GPU). Launching anyway would boot a
+    smaller disk than the task asked for and fail far from the cause
+    (a full disk mid-run), so the request is checked against the LIVE
+    inventory before anything is created. A product the inventory does
+    not list, or lists without a usable ``storage_gb``, is refused too:
+    the disk cannot be proven to fit.
+    """
+    product = client.list_gpu_inventory().get(product_name)
+    specs = ((product or {}).get('instance_type') or {}).get('specs') or {}
+    storage_gb = specs.get('storage_gb')
+    if (isinstance(storage_gb, bool) or
+            not isinstance(storage_gb, (int, float)) or storage_gb <= 0):
+        raise utils.MassedError(
+            f'cannot verify disk_size={disk_gb}GB for product '
+            f'{product_name!r}: GET /gpu-inventory carries no usable '
+            'instance_type.specs.storage_gb for it; refusing to launch a '
+            'disk that may be smaller than requested')
+    if disk_gb > storage_gb:
+        raise utils.MassedError(
+            f'disk_size={disk_gb}GB exceeds product {product_name!r} '
+            f'storage_gb={storage_gb:g}; MassedCompute products ship a fixed '
+            'disk, so the launch is refused rather than booting a smaller '
+            'disk than requested. Request at most the product storage or a '
+            'larger product')
+
+
 # -- provisioning ----------------------------------------------------------
 
 
@@ -159,6 +206,12 @@ def run_instances(
     created: List[str] = []
     existing = _find_by_name(client, cluster_name_on_cloud)
     if existing is None:
+        # Disk before anything is created (the key registration included):
+        # the launch API cannot size the disk, so an over-size request is
+        # refused here at zero spend.
+        disk_gb = _requested_disk_gb(config.node_config or {})
+        if disk_gb is not None:
+            _refuse_disk_over_product_storage(client, product_name, disk_gb)
         # The SSH key is registered by NAME at launch: ensure the
         # MATERIAL is on the account (matching, not minting duplicates),
         # then pass the name it is registered under.
