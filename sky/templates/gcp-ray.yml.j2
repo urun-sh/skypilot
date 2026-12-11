@@ -82,6 +82,9 @@ provider:
 {%- if network_tier %}
   network_tier: {{ network_tier }}
 {%- endif %}
+{%- if vm_service_account %}
+  vm_service_account: {{ vm_service_account }}
+{%- endif %}
 
 auth:
   ssh_user: gcpuser

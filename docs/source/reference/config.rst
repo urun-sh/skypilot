@@ -208,6 +208,7 @@ Below is the configuration syntax and some example values. See detailed explanat
       run_duration: 3600
       provision_timeout: 900
     :ref:`remote_identity <config-yaml-gcp-remote-identity>`: LOCAL_CREDENTIALS
+    :ref:`vm_service_account <config-yaml-gcp-vm-service-account>`: vm-runtime@my-project.iam.gserviceaccount.com
     :ref:`enable_gvnic <config-yaml-gcp-enable-gvnic>`: false
     :ref:`enable_gpu_direct <config-yaml-gcp-enable-gpu-direct>`: false
     :ref:`enable_nested_virtualization <config-yaml-gcp-enable-nested-virtualization>`: false
@@ -1395,6 +1396,27 @@ Identity to use for GCP instances (optional).
 Please refer to the aws.remote_identity section above for more details.
 
 Default: ``LOCAL_CREDENTIALS``.
+
+.. _config-yaml-gcp-vm-service-account:
+
+``gcp.vm_service_account``
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Email of an existing service account to attach to every GCP instance (optional).
+
+When unset, SkyPilot attaches its managed ``skypilot-v1`` account and grants it
+the roles it needs to launch further instances (``roles/compute.admin``,
+``roles/storage.admin``, ``roles/iam.serviceAccountUser``,
+``roles/iam.roleViewer``). When set, SkyPilot attaches this account and makes
+no IAM calls for it: it is neither created nor granted roles, so the instance
+holds only what its owner bound. The provisioning identity needs
+``iam.serviceAccounts.actAs`` on it.
+
+Node-side autostop/autodown calls the Compute API as this account, so it needs
+``compute.instances.list``, ``compute.instances.stop``/``delete`` and
+``compute.zoneOperations.get`` for autostop to work.
+
+Default: ``null`` (use ``skypilot-v1``).
 
 .. _config-yaml-gcp-enable-gvnic:
 
