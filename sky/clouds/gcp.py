@@ -747,7 +747,8 @@ class GCP(clouds.Cloud):
             default_value=None,
             override_configs=resources.cluster_config_overrides)
         if custom_user_data:
-            user_data += '\n' + custom_user_data
+            user_data += ('\n' + constants.CUSTOM_USER_DATA_XTRACE_OFF +
+                          custom_user_data)
         if user_data:
             resources_vars[
                 'user_data'] = constants.BASH_SCRIPT_START + user_data
