@@ -271,10 +271,14 @@ SSD_AUTO_ATTACH_MACHINE_TYPES = {
 # SSD_AUTO_ATTACH_MACHINE_TYPES above (where GCP attaches the devices itself
 # and no disk is requested), G4 needs the request to carry the FULL group.
 # Value = how many local-SSD devices ONE requested instance-storage volume
-# expands to on that machine type.
+# expands to on that machine type. -192 and -384 attach 16 and 32 Titanium SSD
+# disks (https://cloud.google.com/compute/docs/disks/local-ssd, "G4 using
+# Titanium SSD").
 INSTANCE_STORAGE_SSD_UNIT_COUNT = {
     'g4-standard-48': 4,
     'g4-standard-96': 8,
+    'g4-standard-192': 16,
+    'g4-standard-384': 32,
 }
 
 # Below parameters are from the default VPC on GCP.
