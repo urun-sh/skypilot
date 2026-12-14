@@ -75,6 +75,19 @@ def test_g4_standard_96_expands_to_eight_local_ssds(_gcp_project):
     }
 
 
+@pytest.mark.parametrize('instance_type,units', [('g4-standard-192', 16),
+                                                 ('g4-standard-384', 32)])
+def test_g4_four_and_eight_gpu_types_expand_to_their_titanium_group(
+        _gcp_project, instance_type, units):
+    """The 4- and 8-GPU G4 types attach 16 and 32 Titanium SSD disks; one
+    requested volume asks for the whole group, mounting only the first."""
+    volumes_specs, device_mount_points = _specs(instance_type)
+    assert len(volumes_specs) == units
+    assert device_mount_points == {
+        '/dev/disk/by-id/google-local-nvme-ssd-0': '/mnt/jfs-nvme'
+    }
+
+
 def test_non_g4_type_keeps_single_device(_gcp_project):
     """Families with no unit-group constraint keep the historical
     one-volume-one-device behavior (n2 has no local SSD table entry)."""
