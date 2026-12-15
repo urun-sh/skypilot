@@ -29,22 +29,22 @@ if typing.TYPE_CHECKING:
 
     from sky.clouds import cloud
 else:
-    pd = adaptors_common.LazyImport("pandas")
+    pd = adaptors_common.LazyImport('pandas')
 
-_CATALOG_PATH = "ornn/vms.csv"
+_CATALOG_PATH = 'ornn/vms.csv'
 
 # Mirror of the CSV columns fetch_ornn writes; order matters to
 # DictWriter/DictReader round-trips.
 _CSV_COLUMNS = [
-    "InstanceType",
-    "AcceleratorName",
-    "AcceleratorCount",
-    "vCPUs",
-    "MemoryGiB",
-    "Price",
-    "Region",
-    "GpuInfo",
-    "SpotPrice",
+    'InstanceType',
+    'AcceleratorName',
+    'AcceleratorCount',
+    'vCPUs',
+    'MemoryGiB',
+    'Price',
+    'Region',
+    'GpuInfo',
+    'SpotPrice',
 ]
 
 # The single region token the fetcher writes (a namespace column: the bid
@@ -56,7 +56,7 @@ REGION = fetch_ornn.REGION
 _cache = None
 
 
-def _load_df() -> "pd.DataFrame":
+def _load_df() -> 'pd.DataFrame':
     """Read and clean the catalog CSV. Caller applies the stat stamp."""
     try:
         df = common.read_catalog(_CATALOG_PATH)
@@ -68,20 +68,20 @@ def _load_df() -> "pd.DataFrame":
         # (The Greptile-#338 class; the refresh module in
         # skypilot-controller exists to keep this from ever mattering.)
         raise RuntimeError(
-            f"Ornn catalog {_CATALOG_PATH!r} is missing. It is written "
-            "by sky.catalog.data_fetchers.fetch_ornn (needs "
-            "ORNN_MCP_CREDENTIALS). Refusing to report an empty "
-            "catalog, which would read as 'no capacity' rather than "
-            "'not configured'.") from exc
-    df = df[df["InstanceType"].notna()]
-    if "AcceleratorName" in df.columns:
-        df = df[df["AcceleratorName"].notna()]
+            f'Ornn catalog {_CATALOG_PATH!r} is missing. It is written '
+            'by sky.catalog.data_fetchers.fetch_ornn (needs '
+            'ORNN_MCP_CREDENTIALS). Refusing to report an empty '
+            'catalog, which would read as \'no capacity\' rather than '
+            '\'not configured\'.') from exc
+    df = df[df['InstanceType'].notna()]
+    if 'AcceleratorName' in df.columns:
+        df = df[df['AcceleratorName'].notna()]
         df = df.assign(
-            AcceleratorName=df["AcceleratorName"].astype(str).str.strip())
+            AcceleratorName=df['AcceleratorName'].astype(str).str.strip())
     return df.reset_index(drop=True)
 
 
-def _get_df() -> "pd.DataFrame":
+def _get_df() -> 'pd.DataFrame':
     """Get the dataframe, re-reading when the CSV on disk changes.
 
     The catalog CSV is REWRITTEN under this process by
@@ -106,7 +106,7 @@ def _get_df() -> "pd.DataFrame":
 
 def _is_not_found_error(err: ValueError) -> bool:
     msg = str(err).lower()
-    return "not found" in msg or "not supported" in msg
+    return 'not found' in msg or 'not supported' in msg
 
 
 def _call_or_default(func, default):
@@ -126,8 +126,8 @@ def validate_region_zone(
         region: Optional[str],
         zone: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
     if zone is not None:
-        raise ValueError(f"Ornn does not support zones, got zone {zone!r}")
-    return common.validate_region_zone_impl("ornn", _get_df(), region, zone)
+        raise ValueError(f'Ornn does not support zones, got zone {zone!r}')
+    return common.validate_region_zone_impl('ornn', _get_df(), region, zone)
 
 
 def get_hourly_cost(
@@ -206,9 +206,9 @@ def get_instance_type_for_accelerator(
 
 
 def get_region_zones_for_instance_type(instance_type: str,
-                                       use_spot: bool) -> List["cloud.Region"]:
+                                       use_spot: bool) -> List['cloud.Region']:
     df = _get_df()
-    df_filtered = df[df["InstanceType"] == instance_type]
+    df_filtered = df[df['InstanceType'] == instance_type]
     return _call_or_default(
         lambda: common.get_region_zones(df_filtered, use_spot), [])
 
@@ -224,7 +224,7 @@ def list_accelerators(
 ) -> Dict[str, List[common.InstanceTypeInfo]]:
     del require_price  # Unused: a catalog row exists only when priced.
     return common.list_accelerators_impl(
-        "Ornn",
+        'Ornn',
         _get_df(),
         gpus_only,
         name_filter,

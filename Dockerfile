@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Stage 1: Install Google Cloud SDK using APT
-FROM python:3.10.19-slim AS gcloud-apt-install
+FROM python:3.11.18-slim AS gcloud-apt-install
 
 # Keep in sync with _GCLOUD_VERSION in sky/clouds/gcp.py. Pinned so the apt
 # install layer doesn't bake in a stale version via buildx registry caching
@@ -24,7 +24,7 @@ RUN apt-get update && \
 
 
 # Stage 2: Process the source code for INSTALL_FROM_SOURCE
-FROM python:3.10.19-slim AS process-source
+FROM python:3.11.18-slim AS process-source
 
 # Control installation method - default to install from source
 ARG INSTALL_FROM_SOURCE=true
@@ -74,8 +74,9 @@ RUN cd /skypilot && \
     fi
 
 
-# Stage 3: Main image
-FROM python:3.10.19-slim
+# Stage 3: Main image. Python 3.11: pillow 13.0.0 (pulled in via borb and
+# qrcode) carries the CRITICAL CVE fixes and requires Python >= 3.11.
+FROM python:3.11.18-slim
 
 ARG INSTALL_FROM_SOURCE=true
 

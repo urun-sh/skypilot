@@ -47,10 +47,10 @@ from __future__ import annotations
 
 import json
 import time
+from typing import Any, Callable, Dict, List, Optional
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Callable, Dict, List, Optional
 
 API_BASE = 'https://api.verda.com'
 

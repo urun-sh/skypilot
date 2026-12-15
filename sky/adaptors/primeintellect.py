@@ -54,7 +54,7 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -344,7 +344,7 @@ class PrimeIntellectClient:
         method: str,
         path: str,
         *,
-        params: Optional[Dict[str, Any]] = None,
+        params: Optional[Union[Dict[str, Any], List[Tuple[str, str]]]] = None,
         body: Optional[Dict[str, Any]] = None,
     ) -> Any:
         url = f'{self._base_url}{path}'
@@ -422,11 +422,7 @@ class PrimeIntellectClient:
                 status_code=status)
         # Capacity-shaped refusals (observed shapes: a create against a
         # sold-out cloudId) must stay distinguishable from config errors.
-        body_text = ''
-        try:
-            body_text = raw[:300].decode('utf-8', 'replace')
-        except Exception:  # pragma: no cover - decode('replace') never raises
-            pass
+        body_text = raw[:300].decode('utf-8', 'replace')
         marker = body_text.lower()
         if status in (400, 402, 409, 503) and any(
                 word in marker

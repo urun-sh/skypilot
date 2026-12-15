@@ -74,8 +74,7 @@ def _load_df() -> 'pd.DataFrame':
             '(the authenticated hardware endpoint + price oracle; the '
             'controller primes it at startup). Refusing to report an '
             'empty catalog, which would read as "no capacity" rather '
-            'than "not configured".'
-        ) from exc
+            'than "not configured".') from exc
     df = df[df['InstanceType'].notna()]
     if 'AcceleratorName' in df.columns:
         df = df[df['AcceleratorName'].notna()]
@@ -147,7 +146,7 @@ def get_hourly_cost(
 
 
 def get_vcpus_mem_from_instance_type(
-        instance_type: str,) -> Tuple[Optional[float], Optional[float]]:
+    instance_type: str,) -> Tuple[Optional[float], Optional[float]]:
     return _call_or_default(
         lambda: common.get_vcpus_mem_from_instance_type_impl(
             _get_df(), instance_type),
@@ -176,7 +175,7 @@ def get_default_instance_type(
 
 
 def get_accelerators_from_instance_type(
-        instance_type: str,) -> Optional[Dict[str, Union[int, float]]]:
+    instance_type: str,) -> Optional[Dict[str, Union[int, float]]]:
     return _call_or_default(
         lambda: common.get_accelerators_from_instance_type_impl(
             _get_df(), instance_type),

@@ -68,7 +68,7 @@ def _load_df() -> 'pd.DataFrame':
             'written by sky.catalog.data_fetchers.fetch_massed '
             '(the authenticated inventory endpoint; the controller primes '
             'it at startup). Refusing to report an empty catalog, which '
-            "would read as 'no capacity' rather than 'not configured'."
+            'would read as \'no capacity\' rather than \'not configured\'.'
         ) from exc
     df = df[df['InstanceType'].notna()]
     if 'AcceleratorName' in df.columns:

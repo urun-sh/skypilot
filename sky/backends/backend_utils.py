@@ -2973,8 +2973,8 @@ def _update_cluster_status(
 
     # All cases below are transitioning the cluster to non-UP states.
     launched_resources = handle.launched_resources.assert_launchable()
-    if (not node_statuses and launched_resources.cloud.STATUS_VERSION
-            >= clouds.StatusVersion.SKYPILOT):
+    if (not node_statuses and launched_resources.cloud.STATUS_VERSION >=
+            clouds.StatusVersion.SKYPILOT):
         # Note: launched_at is set during sky launch, even on an existing
         # cluster. This will catch the case where the cluster was terminated on
         # the cloud and restarted by sky launch.
@@ -3394,8 +3394,8 @@ def _must_refresh_cluster_status(
     # If cluster is AUTOSTOPPING, always refresh to check if it transitioned to STOPPED
     is_autostopping = record['status'] == status_lib.ClusterStatus.AUTOSTOPPING
     recently_refreshed = (record['status_updated_at'] is not None and
-                          time.time() - record['status_updated_at']
-                          < CLUSTER_STATUS_CACHE_DURATION_SECONDS)
+                          time.time() - record['status_updated_at'] <
+                          CLUSTER_STATUS_CACHE_DURATION_SECONDS)
     is_stale = (use_spot or has_autostop or
                 is_autostopping) and not recently_refreshed
 

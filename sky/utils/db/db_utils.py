@@ -3,8 +3,8 @@ import asyncio
 import contextlib
 import enum
 import os
-import re
 import pathlib
+import re
 import sqlite3
 import threading
 import typing

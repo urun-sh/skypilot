@@ -4,6 +4,7 @@ import abc
 import multiprocessing
 import os
 import queue as queue_lib
+import sqlite3
 import time
 from typing import List, Optional, Tuple
 
@@ -186,22 +187,20 @@ class DbQueueBackend(QueueBackend):
         self._ensure_table()
 
     def _connect(self):
-        import sqlite3
-
         conn = sqlite3.connect(self._db_path, timeout=60)
         conn.execute('PRAGMA busy_timeout=60000')
         return conn
 
     def _ensure_table(self) -> None:
         with self._connect() as conn:
-            conn.execute(f'''
+            conn.execute(f"""
                 CREATE TABLE IF NOT EXISTS {self._TABLE} (
                     rowid_seq INTEGER PRIMARY KEY AUTOINCREMENT,
                     schedule_type TEXT NOT NULL,
                     request_id TEXT NOT NULL,
                     ignore_return_value INTEGER NOT NULL,
                     retryable INTEGER NOT NULL,
-                    enqueued_at REAL NOT NULL)''')
+                    enqueued_at REAL NOT NULL)""")
             conn.execute(
                 f'CREATE INDEX IF NOT EXISTS idx_request_queue_type_seq '
                 f'ON {self._TABLE} (schedule_type, rowid_seq)')
@@ -213,8 +212,8 @@ class DbQueueBackend(QueueBackend):
                 f'INSERT INTO {self._TABLE} (schedule_type, request_id, '
                 'ignore_return_value, retryable, enqueued_at) '
                 'VALUES (?, ?, ?, ?, ?)',
-                (self._schedule_type, internal[0][0],
-                 int(internal[0][1]), int(internal[0][2]), internal[1]))
+                (self._schedule_type, internal[0][0], int(
+                    internal[0][1]), int(internal[0][2]), internal[1]))
 
     async def put_async(self, item: Tuple[str, bool, bool]) -> None:
         # Same rationale as the multiprocessing backend's assumption: a single

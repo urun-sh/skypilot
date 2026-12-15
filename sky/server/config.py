@@ -61,6 +61,7 @@ logger = sky_logging.init_logger(__name__)
 
 
 class QueueBackend(enum.Enum):
+    """Backend that serves the API server's request queues."""
     # Local queue backend serves queues in each process locally, which has
     # lower resource usage but the consumer must be in the same process, i.e.
     # this only works in single-process mode.

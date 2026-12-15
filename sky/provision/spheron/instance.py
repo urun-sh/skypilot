@@ -42,10 +42,10 @@ if typing.TYPE_CHECKING:
 
 logger = sky_logging.init_logger(__name__)
 
-PROVIDER_NAME = "spheron"
+PROVIDER_NAME = 'spheron'
 
 # Measured 2026-09-11 on massed-compute Ubuntu Server 22.04. Root is refused.
-SSH_USER = "ubuntu"
+SSH_USER = 'ubuntu'
 SSH_PORT = 22
 
 # Spheron status -> SkyPilot cluster status.
@@ -53,26 +53,26 @@ SSH_PORT = 22
 # unsupported: an instance can still be stopped out-of-band from the dashboard,
 # and reporting it as UP would be a lie.
 _STATUS_MAP: Dict[str, Optional[status_lib.ClusterStatus]] = {
-    "deploying": status_lib.ClusterStatus.INIT,
-    "running": status_lib.ClusterStatus.UP,
-    "stopped": status_lib.ClusterStatus.STOPPED,
+    'deploying': status_lib.ClusterStatus.INIT,
+    'running': status_lib.ClusterStatus.UP,
+    'stopped': status_lib.ClusterStatus.STOPPED,
     # Gone for good; represented as absent rather than any live status.
-    "failed": None,
-    "terminated": None,
-    "terminated-provider": None,
+    'failed': None,
+    'terminated': None,
+    'terminated-provider': None,
 }
 
 
 def _client() -> api.SpheronClient:
-    key = os.environ.get("SPHERON_API_KEY", "").strip()
+    key = os.environ.get('SPHERON_API_KEY', '').strip()
     if not key:
-        path = os.path.expanduser("~/.spheron/api_key")
+        path = os.path.expanduser('~/.spheron/api_key')
         if os.path.exists(path):
-            with open(path, encoding="utf-8") as handle:
+            with open(path, encoding='utf-8') as handle:
                 key = handle.read().strip()
     if not key:
         raise api.SpheronError(
-            "SPHERON_API_KEY is not set and ~/.spheron/api_key is absent")
+            'SPHERON_API_KEY is not set and ~/.spheron/api_key is absent')
     return api.SpheronClient(key)
 
 
@@ -87,7 +87,7 @@ def _deployments_for_cluster(
     """
     return [
         d for d in client.list_deployments()
-        if str(d.get("name") or "") == cluster_name_on_cloud
+        if str(d.get('name') or '') == cluster_name_on_cloud
     ]
 
 
@@ -100,11 +100,11 @@ def _sky_status(deployment: Dict[str, Any]):
     would skip a deployment that is still billing. Same fail-loud rule as
     ``query_instances``. (CodeRabbit on #338.)
     """
-    raw = str(deployment.get("status") or "").lower()
+    raw = str(deployment.get('status') or '').lower()
     if raw not in _STATUS_MAP:
         raise api.SpheronError(
-            f"unknown Spheron status {raw!r} on deployment "
-            f"{deployment.get('id')}; refusing to guess whether it is live")
+            f'unknown Spheron status {raw!r} on deployment '
+            f'{deployment.get("id")}; refusing to guess whether it is live')
     return _STATUS_MAP[raw]
 
 
@@ -131,12 +131,12 @@ def run_instances(
     existing = _live(_deployments_for_cluster(client, cluster_name_on_cloud))
     if len(existing) > 1:
         raise api.SpheronError(
-            f"cluster {cluster_name_on_cloud!r} has {len(existing)} live "
-            "deployments; refusing to guess which is the head")
+            f'cluster {cluster_name_on_cloud!r} has {len(existing)} live '
+            'deployments; refusing to guess which is the head')
 
     if existing:
         deployment = existing[0]
-        status = str(deployment.get("status") or "").lower()
+        status = str(deployment.get('status') or '').lower()
         if status == api.STATUS_STOPPED:
             # `stopped` is live (disk kept, still billing) so _live() returns
             # it, but the Spheron client has no start/resume call -- adopting
@@ -144,18 +144,18 @@ def run_instances(
             # reach `running`, and the launch would burn the full timeout
             # before failing. Say what is wrong instead. (CodeRabbit on #338.)
             raise api.SpheronError(
-                f"deployment {deployment.get('id')} for cluster "
-                f"{cluster_name_on_cloud!r} is STOPPED and Spheron exposes no "
-                "resume in this integration; terminate it before relaunching "
-                "(note: terminating deletes the disk)")
+                f'deployment {deployment.get("id")} for cluster '
+                f'{cluster_name_on_cloud!r} is STOPPED and Spheron exposes no '
+                'resume in this integration; terminate it before relaunching '
+                '(note: terminating deletes the disk)')
         created = []
     else:
         node_config = config.node_config
-        provider = node_config.get("spheron_provider")
-        offer_id = node_config.get("spheron_offer_id")
+        provider = node_config.get('spheron_provider')
+        offer_id = node_config.get('spheron_offer_id')
         if not provider or not offer_id:
             raise api.SpheronError(
-                "node_config is missing spheron_provider/spheron_offer_id; "
+                'node_config is missing spheron_provider/spheron_offer_id; '
                 'the instance type must be "{provider}_{offerId}"')
 
         offer = _resolve_offer(client, provider, offer_id)
@@ -170,16 +170,17 @@ def run_instances(
             # (nvidia-smi -L) is what actually gates a driverless image --
             # before any paid boot.
             operating_system=offer.pick_os(
-                ["cuda"] if offer.gpu_count else None, required=False),
+                ['cuda'] if offer.gpu_count else None, required=False),
             ssh_key_id=ssh_key_id,
-            # REQUIRED despite the manual calling it optional -- see module docstring.
+            # REQUIRED despite the manual calling it optional -- see module
+            # docstring.
             team_id=client.current_team_id(),
             name=cluster_name_on_cloud,
         )
         deployment = client.create_deployment(request)
-        created = [str(deployment.get("id"))]
+        created = [str(deployment.get('id'))]
 
-    deployment_id = str(deployment.get("id"))
+    deployment_id = str(deployment.get('id'))
     # Readiness is the STATUS. ipAddress appears during `deploying` and must
     # never be used as a readiness signal.
     client.wait_until_running(deployment_id)
@@ -201,15 +202,15 @@ def _resolve_offer(client: api.SpheronClient, provider: str,
         if offer.provider == provider and offer.offer_id == offer_id:
             if offer.maintenance:
                 raise api.SpheronError(
-                    f"offer {offer_id!r} is flagged for maintenance")
+                    f'offer {offer_id!r} is flagged for maintenance')
             return offer
     raise api.SpheronError(
-        f"offer {provider}/{offer_id} is no longer listed; the catalog is "
-        "stale relative to live availability")
+        f'offer {provider}/{offer_id} is no longer listed; the catalog is '
+        'stale relative to live availability')
 
 
 #: The literal the ray template carries until `configure_ssh_info` rewrites it.
-_SSH_PUBLIC_KEY_PLACEHOLDER = "skypilot:ssh_public_key_content"
+_SSH_PUBLIC_KEY_PLACEHOLDER = 'skypilot:ssh_public_key_content'
 
 
 def _ensure_key(client: api.SpheronClient,
@@ -231,16 +232,16 @@ def _ensure_key(client: api.SpheronClient,
     bare `if not public_key` waves it through, `ensure_ssh_key` uploads garbage,
     and the deployment fails far from the cause with an unrelated-looking error.
     """
-    public_key = (config.node_config or {}).get("PublicKey")
+    public_key = (config.node_config or {}).get('PublicKey')
     if isinstance(public_key, str):
         public_key = public_key.strip()
     if not public_key or public_key == _SSH_PUBLIC_KEY_PLACEHOLDER:
         raise api.SpheronError(
-            "node_config['PublicKey'] is missing or was never substituted "
-            f"(got {public_key!r}); auth.configure_ssh_info must run before "
-            "provisioning -- a Spheron deployment without a real public key is "
-            "unreachable")
-    return client.ensure_ssh_key("skypilot", public_key)
+            'node_config[\'PublicKey\'] is missing or was never substituted '
+            f'(got {public_key!r}); auth.configure_ssh_info must run before '
+            'provisioning -- a Spheron deployment without a real public key is '
+            'unreachable')
+    return client.ensure_ssh_key('skypilot', public_key)
 
 
 def wait_instances(region: str, cluster_name_on_cloud: str,
@@ -264,11 +265,12 @@ def stop_instances(
     """
     del provider_config, worker_only
     raise NotImplementedError(
-        f"Spheron does not support stopping {cluster_name_on_cloud}; "
-        "terminate instead (this destroys the disk).")
+        f'Spheron does not support stopping {cluster_name_on_cloud}; '
+        'terminate instead (this destroys the disk).')
 
 
-#: Spheron enforces a MINIMUM RUNTIME (20min on every offer observed to date) and
+#: Spheron enforces a MINIMUM RUNTIME (20min on every offer observed to date)
+#: and
 #: REFUSES a terminate inside it -- ``DELETE /api/deployments/<id>`` answers
 #: ``HTTP 400: Minimum runtime not met``. It does NOT bill-and-allow.
 #:
@@ -307,20 +309,21 @@ def _terminate_when_permitted(client: Any, deployment_id: str) -> None:
     """
     deadline = time.monotonic() + _TERMINATE_WINDOW_CEILING_S
     while True:
-        wait_s = _TERMINATE_RETRY_INTERVAL_S
+        wait_s: float = _TERMINATE_RETRY_INTERVAL_S
         try:
             check = client.can_terminate(deployment_id)
-            if check.get("canTerminate"):
+            if check.get('canTerminate'):
                 client.terminate_deployment(deployment_id)
-                logger.info(f"spheron: terminated {deployment_id}")
+                logger.info(f'spheron: terminated {deployment_id}')
                 return
-            remaining = check.get("timeRemaining")
+            remaining = check.get('timeRemaining')
             logger.info(
-                f"spheron: {deployment_id} not yet terminable "
-                f"({check.get('reason')}); minimumRuntime="
-                f"{check.get('minimumRuntime')}min, timeRemaining={remaining}min "
-                "-- waiting out the provider minimum rather than leaking the "
-                "instance")
+                f'spheron: {deployment_id} not yet terminable '
+                f'({check.get("reason")}); minimumRuntime='
+                f'{check.get("minimumRuntime")}min, '
+                f'timeRemaining={remaining}min '
+                '-- waiting out the provider minimum rather than leaking the '
+                'instance')
             if isinstance(remaining, (int, float)) and remaining > 0:
                 # +5s so we wake just AFTER the window opens, not on its edge.
                 wait_s = min(
@@ -329,22 +332,22 @@ def _terminate_when_permitted(client: Any, deployment_id: str) -> None:
             # The check itself failing must not skip the terminate: try it, and
             # only keep waiting if the provider says the minimum is the reason.
             logger.info(
-                f"spheron: can-terminate check failed for {deployment_id}: {exc}"
-            )
+                f'spheron: can-terminate check failed for {deployment_id}: '
+                f'{exc}')
             try:
                 client.terminate_deployment(deployment_id)
-                logger.info(f"spheron: terminated {deployment_id}")
+                logger.info(f'spheron: terminated {deployment_id}')
                 return
             except api.SpheronError as term_exc:
-                if "minimum runtime" not in str(term_exc).lower():
+                if 'minimum runtime' not in str(term_exc).lower():
                     raise
-                logger.info(f"spheron: {deployment_id} refused "
-                            f"({term_exc}); waiting out the provider minimum")
+                logger.info(f'spheron: {deployment_id} refused '
+                            f'({term_exc}); waiting out the provider minimum')
         if time.monotonic() >= deadline:
             raise api.SpheronError(
-                f"spheron: {deployment_id} still refusing termination after "
-                f"{_TERMINATE_WINDOW_CEILING_S // 60}min -- refusing to return "
-                "success and leak a BILLING instance; the caller must retry")
+                f'spheron: {deployment_id} still refusing termination after '
+                f'{_TERMINATE_WINDOW_CEILING_S // 60}min -- refusing to return '
+                'success and leak a BILLING instance; the caller must retry')
         time.sleep(wait_s)
 
 
@@ -370,12 +373,12 @@ def terminate_instances(
     # (Greptile on #338.)
     if len(live) > 1:
         raise api.SpheronError(
-            f"cluster {cluster_name_on_cloud!r} matches {len(live)} live "
-            f"deployments ({[d.get('id') for d in live]}); refusing to "
-            "terminate because `name` is account-wide and mutable, so one of "
-            "these may not belong to this cluster")
+            f'cluster {cluster_name_on_cloud!r} matches {len(live)} live '
+            f'deployments ({[d.get("id") for d in live]}); refusing to '
+            'terminate because `name` is account-wide and mutable, so one of '
+            'these may not belong to this cluster')
     for deployment in live:
-        deployment_id = str(deployment.get("id"))
+        deployment_id = str(deployment.get('id'))
         _terminate_when_permitted(client, deployment_id)
 
 
@@ -395,8 +398,8 @@ def get_cluster_info(
     instances: Dict[str, List[common.InstanceInfo]] = {}
     head_instance_id = None
     for deployment in deployments:
-        deployment_id = str(deployment.get("id"))
-        ip = deployment.get("ipAddress") or ""
+        deployment_id = str(deployment.get('id'))
+        ip = deployment.get('ipAddress') or ''
         instances[deployment_id] = [
             common.InstanceInfo(
                 instance_id=deployment_id,
@@ -406,7 +409,7 @@ def get_cluster_info(
                 external_ip=ip,
                 ssh_port=SSH_PORT,
                 tags={},
-                node_name=str(deployment.get("name") or deployment_id),
+                node_name=str(deployment.get('name') or deployment_id),
             )
         ]
         if head_instance_id is None:
@@ -447,16 +450,16 @@ def query_instances(
     result: Dict[str, Tuple[Optional[status_lib.ClusterStatus],
                             Optional[str]]] = {}
     for deployment in _deployments_for_cluster(client, cluster_name_on_cloud):
-        raw_status = str(deployment.get("status") or "").lower()
+        raw_status = str(deployment.get('status') or '').lower()
         if raw_status not in _STATUS_MAP:
             raise api.SpheronError(
-                f"unknown Spheron status {raw_status!r} on deployment "
-                f"{deployment.get('id')}; refusing to guess its meaning")
+                f'unknown Spheron status {raw_status!r} on deployment '
+                f'{deployment.get("id")}; refusing to guess its meaning')
         sky_status = _STATUS_MAP[raw_status]
         if sky_status is None:
             continue  # gone
 
-        result[str(deployment.get("id"))] = (sky_status, None)
+        result[str(deployment.get('id'))] = (sky_status, None)
     return result
 
 
@@ -465,7 +468,10 @@ def open_ports(
     ports: List[str],
     provider_config: Optional[Dict[str, Any]] = None,
 ) -> None:
-    """No-op: Spheron exposes no port/firewall API (OpenPortsVersion.LAUNCH_ONLY)."""
+    """No-op: Spheron exposes no port/firewall API.
+
+    (OpenPortsVersion.LAUNCH_ONLY)
+    """
     del cluster_name_on_cloud, ports, provider_config
 
 

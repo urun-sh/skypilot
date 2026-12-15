@@ -252,12 +252,12 @@ def launch(name: str,
     # catalog fetcher's Region emission hit). The catalog's Region IS the
     # trailing georegion token (fetch_vast.py), so filter each offer's
     # geolocation trailing token against it.
-    region_token = str(region or '').split(',')[-1].strip()
+    region_token = str(region or '').rsplit(',', maxsplit=1)[-1].strip()
     if region_token:
         instance_list = [
             offer for offer in instance_list
-            if str(offer.get('geolocation') or '').split(',')[-1].strip() ==
-            region_token
+            if str(offer.get('geolocation') or '').rsplit(',', maxsplit=1)
+            [-1].strip() == region_token
         ]
     # Same client-side treatment as the region token above: drop offers
     # from the dead-on-arrival hosts (_DEAD_ON_ARRIVAL_HOSTS, ENG-493
@@ -361,8 +361,8 @@ def launch(name: str,
     # when outbid. The uRun Vast lane is destroy-only and on-demand-only.
     if preemptible:
         raise RuntimeError(
-            'Vast interruptible instances are not supported; use on-demand capacity'
-        )
+            'Vast interruptible instances are not supported; use on-demand '
+            'capacity')
     if 'bid_price' in launch_params or 'price' in launch_params:
         raise RuntimeError(
             'Vast on-demand launches must not pass price/bid_price')

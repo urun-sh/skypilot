@@ -22,8 +22,8 @@ import unittest
 from unittest import mock
 
 from sky.adaptors import ionet as ionet_api
-from sky.catalog.data_fetchers import fetch_ionet
 from sky.catalog import ionet_catalog
+from sky.catalog.data_fetchers import fetch_ionet
 from sky.clouds import ionet as ionet_cloud
 from sky.clouds.cloud import CloudCapability
 from sky.provision.ionet import instance as provision
@@ -105,8 +105,7 @@ class TestFetcherRows(unittest.TestCase):
         # CSV_COLUMNS order: InstanceType, AcceleratorName,
         # AcceleratorCount, vCPUs, MemoryGiB, Price, Region, GpuInfo,
         # SpotPrice — NO AvailableUnits (in_stock tier).
-        return {(r[0], r[6]): r for r in fetch_ionet.iter_rows(hardware,
-                                                               probe)}
+        return {(r[0], r[6]): r for r in fetch_ionet.iter_rows(hardware, probe)}
 
     def test_h100_row_matches_live_snapshot(self):
         rows = self._rows([_row()], lambda row: True)
@@ -126,11 +125,13 @@ class TestFetcherRows(unittest.TestCase):
         # probe succeeds; the sold-out config must not surface (a row
         # the deploy must refuse would let the quote admit candidates
         # the launch cannot serve).
-        rows = self._rows([_row(), _row(name='RTX6000Ada',
-                                         deploy_id='1RTX6000Ada.16V',
-                                         num_cards=1,
-                                         location='FI')],
-                           lambda row: row['name'] != 'RTX6000Ada')
+        rows = self._rows([
+            _row(),
+            _row(name='RTX6000Ada',
+                 deploy_id='1RTX6000Ada.16V',
+                 num_cards=1,
+                 location='FI')
+        ], lambda row: row['name'] != 'RTX6000Ada')
         self.assertEqual(list(rows), [('8H100.80S.176V', 'fi')])
 
     def test_probe_exception_propagates(self):
@@ -142,6 +143,7 @@ class TestFetcherRows(unittest.TestCase):
         # stale-beats-none path decides what it means.
         def exploding_probe(row):
             raise RuntimeError('boom')
+
         with self.assertRaises(RuntimeError):
             list(fetch_ionet.iter_rows([_row()], exploding_probe))
 
@@ -177,8 +179,7 @@ class TestFetcherRows(unittest.TestCase):
                          'the live hardware snapshot fixture is absent')
     def test_real_fixture_emits_rows_with_lowercase_regions(self):
         hardware = _fixture_hardware()
-        regions = {str(h.get('location') or '').lower()
-                   for h in hardware}
+        regions = {str(h.get('location') or '').lower() for h in hardware}
         rows = list(fetch_ionet.iter_rows(hardware, lambda row: True))
         self.assertTrue(rows)
         self.assertTrue({r[6] for r in rows} <= regions)
@@ -254,8 +255,7 @@ class TestClientWireContract(unittest.TestCase):
         # NOT an HTTP error; it must read as "not offered right now".
         transport = _Transport(_PRICE_SOLD_OUT)
         client = ionet_api.IonetClient('k', transport=transport)
-        self.assertIsNone(
-            client.price_check('1RTX6000Ada.16V', 1, 'FI'))
+        self.assertIsNone(client.price_check('1RTX6000Ada.16V', 1, 'FI'))
 
     def test_401_maps_to_auth_error(self):
         transport = _Transport((401, {'error': 'bad key'}))
@@ -283,19 +283,29 @@ class TestClientWireContract(unittest.TestCase):
         client.destroy_deployment('dep-1')  # a 404 is success here
 
     def test_deployment_list_and_vms_shapes(self):
-        deployments = {'data': {'deployments': [
-            {'id': 'dep-1', 'name': 'urun-ionet-e2e', 'status':
-             'running'},
-        ]}}
-        workers = {'data': {'workers': [
-            {'vm_id': 'vm-1', 'ssh_access':
-             'ssh -p 2222 ubuntu@box.example', 'status': 'active'},
-        ]}}
+        deployments = {
+            'data': {
+                'deployments': [{
+                    'id': 'dep-1',
+                    'name': 'urun-ionet-e2e',
+                    'status': 'running'
+                },]
+            }
+        }
+        workers = {
+            'data': {
+                'workers': [{
+                    'vm_id': 'vm-1',
+                    'ssh_access': 'ssh -p 2222 ubuntu@box.example',
+                    'status': 'active'
+                },]
+            }
+        }
         transport = _Transport((200, deployments), (200, workers))
         client = ionet_api.IonetClient('k', transport=transport)
         rows = client.list_deployments()
-        self.assertEqual([ionet_api.IonetClient.deployment_id(r)
-                          for r in rows], ['dep-1'])
+        self.assertEqual([ionet_api.IonetClient.deployment_id(r) for r in rows],
+                         ['dep-1'])
         vms = client.get_deployment_vms('dep-1')
         self.assertEqual(ionet_api.IonetClient.worker_address(vms[0]),
                          ('ubuntu', 'box.example', 2222))
@@ -312,17 +322,24 @@ class TestDeploymentListPagination(unittest.TestCase):
 
     @staticmethod
     def _page(*ids):
-        return (200, {'data': {'deployments': [
-            {'id': i, 'name': f'c-{i}', 'status': 'running'} for i in ids
-        ]}})
+        return (200, {
+            'data': {
+                'deployments': [{
+                    'id': i,
+                    'name': f'c-{i}',
+                    'status': 'running'
+                } for i in ids]
+            }
+        })
 
     def test_pages_are_followed_until_a_short_page(self):
         page_size = 10
         page1 = [f'dep-{i}' for i in range(page_size)]
         # Page 2 OVERLAPS page 1 (the API documents no cross-page
         # ordering guarantee) and ends one row short.
-        page2 = page1[5:] + [f'dep-{i}' for i in range(page_size,
-                                                      page_size + 4)]
+        page2 = page1[5:] + [
+            f'dep-{i}' for i in range(page_size, page_size + 4)
+        ]
         transport = _Transport(self._page(*page1), self._page(*page2))
         client = ionet_api.IonetClient('k', transport=transport)
         rows = client.list_deployments(page_size=page_size)
@@ -338,8 +355,7 @@ class TestDeploymentListPagination(unittest.TestCase):
         client = ionet_api.IonetClient('k', transport=transport)
         with self.assertRaises(ionet_api.IonetError):
             client.list_deployments(page_size=page_size)
-        self.assertEqual(len(transport.calls),
-                         ionet_api.MAX_DEPLOYMENT_PAGES)
+        self.assertEqual(len(transport.calls), ionet_api.MAX_DEPLOYMENT_PAGES)
 
     def test_list_uses_the_renamed_1_indexed_endpoint(self):
         """Live-probed 2026-11-05: GET /deploy is gone (405) — the list
@@ -367,8 +383,9 @@ class TestFixtureModeOffline(unittest.TestCase):
     def test_from_fixture_needs_neither_key_nor_network(self):
         # Any client construction would raise at the first call with no
         # key (the auth layer) — success therefore proves the offline path.
-        env = {k: v for k, v in os.environ.items()
-               if k != ionet_api.API_KEY_ENV}
+        env = {
+            k: v for k, v in os.environ.items() if k != ionet_api.API_KEY_ENV
+        }
         out_dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, out_dir, True)
         out_path = os.path.join(out_dir, 'vms.csv')
@@ -376,8 +393,8 @@ class TestFixtureModeOffline(unittest.TestCase):
             saved = os.environ.copy()
             os.environ.clear()
             os.environ.update(env)
-            rc = fetch_ionet.main(['--from-fixture', _FIXTURE_PATH,
-                                   '--output', out_path])
+            rc = fetch_ionet.main(
+                ['--from-fixture', _FIXTURE_PATH, '--output', out_path])
         finally:
             os.environ.clear()
             os.environ.update(saved)
@@ -386,8 +403,7 @@ class TestFixtureModeOffline(unittest.TestCase):
             rows = list(csv.DictReader(handle))
         # Every fixture config is emitted as offered (the replay has no
         # stock oracle — in-stock claims it cannot make, offered it can).
-        self.assertEqual(len(rows),
-                         len(_fixture_hardware()))
+        self.assertEqual(len(rows), len(_fixture_hardware()))
         self.assertTrue(all(r['SpotPrice'] == '' for r in rows))
 
 
@@ -403,7 +419,9 @@ class TestDeployBody(unittest.TestCase):
             'hardware_id': '8H100.80S.176V',
             'gpus_per_vm': 8,
             'location_ids': ['US'],
-            'ssh_keys': {'skypilot': 'ssh-ed25519 AAAA real-material'},
+            'ssh_keys': {
+                'skypilot': 'ssh-ed25519 AAAA real-material'
+            },
         }
         body.update(overrides)
         deployment_id = client.deploy(**body)
@@ -418,9 +436,8 @@ class TestDeployBody(unittest.TestCase):
         self.assertEqual(sent['gpus_per_vm'], 8)
         self.assertEqual(sent['location_ids'], ['US'])
         # The keys ride inline as name -> MATERIAL (no registry).
-        self.assertEqual(
-            sent['ssh_keys'],
-            {'skypilot': 'ssh-ed25519 AAAA real-material'})
+        self.assertEqual(sent['ssh_keys'],
+                         {'skypilot': 'ssh-ed25519 AAAA real-material'})
         self.assertEqual(sent['vm_image_type'], 'general')
         # vms_qty is deprecated — never sent.
         self.assertNotIn('vms_qty', sent)
@@ -462,22 +479,26 @@ class TestSshAccessParsing(unittest.TestCase):
 
     def test_command_with_stray_options(self):
         address = ionet_api.IonetClient.parse_ssh_access(
-            {'ssh_access':
-             'ssh -o StrictHostKeyChecking=no -p 2200 root@h.io'})
+            {'ssh_access': 'ssh -o StrictHostKeyChecking=no -p 2200 root@h.io'})
         self.assertEqual(address, ('root', 'h.io', 2200))
 
     def test_non_ssh_shape_refuses(self):
-        self.assertIsNone(ionet_api.IonetClient.parse_ssh_access(
-            {'ssh_access': 'telnet h.io'}))
-        self.assertIsNone(ionet_api.IonetClient.parse_ssh_access(
-            {'ssh_access': ''}))
+        self.assertIsNone(
+            ionet_api.IonetClient.parse_ssh_access(
+                {'ssh_access': 'telnet h.io'}))
+        self.assertIsNone(
+            ionet_api.IonetClient.parse_ssh_access({'ssh_access': ''}))
 
     def test_network_services_fallback(self):
         worker = {
             'ssh_access': '',
             'network_services': {
-                'ssh': {'port': 22, 'protocol': 'tcp',
-                        'public_ip': '5.6.7.8', 'public_port': 2222},
+                'ssh': {
+                    'port': 22,
+                    'protocol': 'tcp',
+                    'public_ip': '5.6.7.8',
+                    'public_port': 2222
+                },
             },
         }
         self.assertEqual(ionet_api.IonetClient.worker_address(worker),
@@ -490,10 +511,11 @@ class TestSshAccessParsing(unittest.TestCase):
 class TestProvisionerLaunch(unittest.TestCase):
     """run_instances: the deploy passthrough and the refusal guards."""
 
-    def _config(self, instance_type='8H100.80S.176V', gpus_per_vm=8,
+    def _config(self,
+                instance_type='8H100.80S.176V',
+                gpus_per_vm=8,
                 public_key='ssh-ed25519 AAAA real-material'):
-        node_config = {'InstanceType': instance_type,
-                      'GpusPerVm': gpus_per_vm}
+        node_config = {'InstanceType': instance_type, 'GpusPerVm': gpus_per_vm}
         if public_key is not None:
             node_config['PublicKey'] = public_key
         record = mock.Mock()
@@ -505,14 +527,14 @@ class TestProvisionerLaunch(unittest.TestCase):
         client.list_deployments.return_value = []
         client.deploy.return_value = 'dep-1'
         client.wait_until_running.return_value = {
-            'id': 'dep-1', 'status': 'running'
+            'id': 'dep-1',
+            'status': 'running'
         }
         return client
 
     def test_launch_passes_deploy_id_location_and_inline_key(self):
         client = self._client()
-        with mock.patch.object(provision, '_client',
-                               return_value=client):
+        with mock.patch.object(provision, '_client', return_value=client):
             record = provision.run_instances(
                 region='us',
                 cluster_name='c',
@@ -533,8 +555,11 @@ class TestProvisionerLaunch(unittest.TestCase):
 
     def test_existing_deployment_is_adopted_not_redeployed(self):
         client = self._client()
-        existing = {'id': 'dep-9', 'name': 'urun-ionet-e2e',
-                    'status': 'running'}
+        existing = {
+            'id': 'dep-9',
+            'name': 'urun-ionet-e2e',
+            'status': 'running'
+        }
         with mock.patch.object(provision, '_client',
                                return_value=client), \
              mock.patch.object(provision, '_find_by_name',
@@ -550,8 +575,7 @@ class TestProvisionerLaunch(unittest.TestCase):
 
     def test_missing_instance_type_refuses_before_any_api_call(self):
         client = self._client()
-        with mock.patch.object(provision, '_client',
-                               return_value=client):
+        with mock.patch.object(provision, '_client', return_value=client):
             with self.assertRaises(utils.IonetError):
                 provision.run_instances(
                     region='us',
@@ -565,8 +589,7 @@ class TestProvisionerLaunch(unittest.TestCase):
         # The deploy body REQUIRES gpus_per_vm (the config's card
         # count); guessing it would rent a different box than priced.
         client = self._client()
-        with mock.patch.object(provision, '_client',
-                               return_value=client):
+        with mock.patch.object(provision, '_client', return_value=client):
             with self.assertRaises(utils.IonetError):
                 provision.run_instances(
                     region='us',
@@ -581,8 +604,7 @@ class TestProvisionerLaunch(unittest.TestCase):
         # `if not public_key` would upload a garbage key the box can
         # never answer (the Spheron/Massed trap).
         client = self._client()
-        with mock.patch.object(provision, '_client',
-                               return_value=client):
+        with mock.patch.object(provision, '_client', return_value=client):
             with self.assertRaises(utils.IonetError):
                 provision.run_instances(
                     region='us',
@@ -600,23 +622,26 @@ class TestCatalogModule(unittest.TestCase):
     def setUp(self):
         import pandas as pd
         self._df = pd.DataFrame([
-            ['8H100.80S.176V', 'H100', 8, 176, 1360, 41.24, 'us',
-             "{'Gpus': [{'Name': 'H100', 'Count': 8, 'MemoryInfo': "
-             "{'SizeInMiB': 81920}}], 'TotalGpuMemoryInMiB': 655360}",
-             ''],
-            ['8H100.80S.176V', 'H100', 8, 176, 1360, 41.24, 'fi',
-             "{'Gpus': [{'Name': 'H100', 'Count': 8, 'MemoryInfo': "
-             "{'SizeInMiB': 81920}}], 'TotalGpuMemoryInMiB': 655360}",
-             ''],
-        ], columns=ionet_catalog._CSV_COLUMNS)
-        patcher = mock.patch.object(ionet_catalog, '_get_df',
-                                     return_value=self._df)
+            [
+                '8H100.80S.176V', 'H100', 8, 176, 1360, 41.24, 'us',
+                "{'Gpus': [{'Name': 'H100', 'Count': 8, 'MemoryInfo': "
+                "{'SizeInMiB': 81920}}], 'TotalGpuMemoryInMiB': 655360}", ''
+            ],
+            [
+                '8H100.80S.176V', 'H100', 8, 176, 1360, 41.24, 'fi',
+                "{'Gpus': [{'Name': 'H100', 'Count': 8, 'MemoryInfo': "
+                "{'SizeInMiB': 81920}}], 'TotalGpuMemoryInMiB': 655360}", ''
+            ],
+        ],
+                                columns=ionet_catalog._CSV_COLUMNS)
+        patcher = mock.patch.object(ionet_catalog,
+                                    '_get_df',
+                                    return_value=self._df)
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def test_instance_type_exists(self):
-        self.assertTrue(ionet_catalog.instance_type_exists(
-            '8H100.80S.176V'))
+        self.assertTrue(ionet_catalog.instance_type_exists('8H100.80S.176V'))
         self.assertFalse(ionet_catalog.instance_type_exists('nope'))
 
     def test_validate_region_zone_is_zoneless(self):
@@ -628,13 +653,13 @@ class TestCatalogModule(unittest.TestCase):
     def test_get_hourly_cost_per_vm(self):
         cost = ionet_catalog.get_hourly_cost('8H100.80S.176V',
                                              use_spot=False,
-                                             region='us', zone=None)
+                                             region='us',
+                                             zone=None)
         self.assertAlmostEqual(cost, 41.24)
 
     def test_get_accelerators_from_instance_type(self):
         self.assertEqual(
-            ionet_catalog.get_accelerators_from_instance_type(
-                '8H100.80S.176V'),
+            ionet_catalog.get_accelerators_from_instance_type('8H100.80S.176V'),
             {'H100': 8})
 
     def test_get_vcpus_mem_from_instance_type(self):

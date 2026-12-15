@@ -667,8 +667,7 @@ def test_gcp_l4_list_accelerators_offers_every_g2_host_size():
             'g2-standard-32',
     ):
         assert expected in instance_types, (
-            f'{expected} missing from L4:1 offerings: {sorted(instance_types)}'
-        )
+            f'{expected} missing from L4:1 offerings: {sorted(instance_types)}')
     # Every surfaced row carries a finite combined price (host + accelerator).
     for info in l4_rows:
         assert info.price is not None and info.price > 0, info

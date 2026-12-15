@@ -233,7 +233,8 @@ def _unmapped_live_ids(client: 'utils.QuantacloudClient',
     """
     mapped = _mapped_deployment_ids(state)
     return [
-        str(d.get('id')) for d in client.list_deployments()
+        str(d.get('id'))
+        for d in client.list_deployments()
         if _is_live(d) and str(d.get('id')) not in mapped
     ]
 

@@ -37,7 +37,6 @@ Operating rules this client enforces (each one paid for on the Vast lane):
 
 from __future__ import annotations
 
-import dataclasses
 import json
 import time
 from typing import Any, Callable, Dict, List, Optional
@@ -45,10 +44,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-API_BASE = "https://api.latitude.sh"
+API_BASE = 'https://api.latitude.sh'
 
 # Identifies the integration to the provider's logs.
-USER_AGENT = "urun-skypilot-latitude/0.1 (+https://urun.sh)"
+USER_AGENT = 'urun-skypilot-latitude/0.1 (+https://urun.sh)'
 
 # One timeout for every request, including the reads inside poll loops —
 # the point is the bound, not the value.
@@ -72,10 +71,10 @@ MAX_PAGES = 100
 
 # Server status steady states (the full open set is NOT knowable — see the
 # module docstring). Anything not mapped here is transitional.
-STATUS_ON = "on"
-STATUS_OFF = "off"
-STATUS_RESCUE_MODE = "rescue_mode"
-STATUS_FAILED_DEPLOYMENT = "failed_deployment"
+STATUS_ON = 'on'
+STATUS_OFF = 'off'
+STATUS_RESCUE_MODE = 'rescue_mode'
+STATUS_FAILED_DEPLOYMENT = 'failed_deployment'
 
 # The provider's own documented poll cadence for deploys ("10-15s"); going
 # faster is pure rate-budget waste.
@@ -87,8 +86,8 @@ DEFAULT_PROVISION_TIMEOUT_S = 25 * 60
 
 # Environment variable the callers read the key from (the official SDKs name
 # theirs LATITUDESH_BEARER; uRun's task secret channel uses this spelling).
-API_KEY_ENV = "LATITUDESH_API_KEY"
-API_KEY_FILE = "~/.latitude/credentials"
+API_KEY_ENV = 'LATITUDESH_API_KEY'
+API_KEY_FILE = '~/.latitude/credentials'
 
 
 class LatitudeError(RuntimeError):
@@ -112,18 +111,18 @@ class LatitudeNotFoundError(LatitudeError):
 
 
 def _jsonapi_attributes(resource: Dict[str, Any], where: str) -> Dict[str, Any]:
-    attrs = resource.get("attributes")
+    attrs = resource.get('attributes')
     if not isinstance(attrs, dict):
-        raise LatitudeError(f"{where}: JSON:API resource without attributes")
+        raise LatitudeError(f'{where}: JSON:API resource without attributes')
     return attrs
 
 
 def _jsonapi_data(payload: Any, where: str) -> List[Dict[str, Any]]:
-    if not isinstance(payload, dict) or not isinstance(payload.get("data"),
+    if not isinstance(payload, dict) or not isinstance(payload.get('data'),
                                                        list):
-        raise LatitudeError(f"{where}: expected a JSON:API data array, got "
-                            f"{type(payload).__name__}")
-    return payload["data"]
+        raise LatitudeError(f'{where}: expected a JSON:API data array, got '
+                            f'{type(payload).__name__}')
+    return payload['data']
 
 
 def _jsonapi_object(payload: Any, where: str) -> Dict[str, Any]:
@@ -136,8 +135,8 @@ def _jsonapi_object(payload: Any, where: str) -> Dict[str, Any]:
     an object is schema breakage: fail loud, typed.
     """
     if not isinstance(payload, dict):
-        raise LatitudeError(f"{where}: expected a JSON:API object, got "
-                            f"{type(payload).__name__}")
+        raise LatitudeError(f'{where}: expected a JSON:API object, got '
+                            f'{type(payload).__name__}')
     return payload
 
 
@@ -155,12 +154,13 @@ class LatitudeClient:
     ):
         if not api_key or not api_key.strip():
             raise LatitudeAuthError(
-                "Latitude.sh API key is empty; refusing to make unauthenticated "
-                'calls that would look like "no capacity"')
+                'Latitude.sh API key is empty; refusing to make '
+                'unauthenticated calls that would look like "no capacity"')
         self._api_key = api_key.strip()
-        self._base_url = base_url.rstrip("/")
+        self._base_url = base_url.rstrip('/')
         self._timeout_s = timeout_s
-        # Injected in tests. Signature: (method, url, headers, payload) -> (status, bytes)
+        # Injected in tests. Signature:
+        # (method, url, headers, payload) -> (status, bytes)
         self._transport = transport
 
     # -- plumbing ---------------------------------------------------------
@@ -183,14 +183,14 @@ class LatitudeClient:
                 return exc.code, exc.read()
             except (TimeoutError, OSError) as read_exc:
                 raise LatitudeError(
-                    f"{method} {url.split('?')[0]} failed reading the error "
-                    f"body: {read_exc}") from read_exc
+                    f'{method} {url.split("?")[0]} failed reading the error '
+                    f'body: {read_exc}') from read_exc
         except urllib.error.URLError as exc:  # pragma: no cover - network path
             raise LatitudeError(
-                f"{method} {url.split('?')[0]} failed: {exc.reason}") from exc
+                f'{method} {url.split("?")[0]} failed: {exc.reason}') from exc
         except (TimeoutError, OSError) as exc:
             raise LatitudeError(
-                f"{method} {url.split('?')[0]} failed: {exc}") from exc
+                f'{method} {url.split("?")[0]} failed: {exc}') from exc
 
     def _request_once(self, method: str, url: str, headers: Dict[str, str],
                       payload: Optional[bytes]):
@@ -208,18 +208,18 @@ class LatitudeClient:
         params: Optional[Dict[str, Any]] = None,
         body: Optional[Dict[str, Any]] = None,
     ) -> Any:
-        url = f"{self._base_url}{path}"
+        url = f'{self._base_url}{path}'
         if params:
-            url = f"{url}?{urllib.parse.urlencode(params)}"
+            url = f'{url}?{urllib.parse.urlencode(params)}'
         headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "User-Agent": USER_AGENT,
-            "Accept": "application/vnd.api+json",
+            'Authorization': f'Bearer {self._api_key}',
+            'User-Agent': USER_AGENT,
+            'Accept': 'application/vnd.api+json',
         }
         payload = None
         if body is not None:
-            payload = json.dumps(body).encode("utf-8")
-            headers["Content-Type"] = "application/vnd.api+json"
+            payload = json.dumps(body).encode('utf-8')
+            headers['Content-Type'] = 'application/vnd.api+json'
 
         for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
             status, raw = self._request_once(method, url, headers, payload)
@@ -233,11 +233,11 @@ class LatitudeClient:
             return self._interpret(status, raw, method, path)
 
         # Unreachable: the loop returns or raises on the final attempt.
-        raise AssertionError("rate-limit retry loop exhausted")
+        raise AssertionError('rate-limit retry loop exhausted')
 
     def _interpret(self, status: int, raw: bytes, method: str, path: str):
         # Never include the URL query or headers in an error: no key leakage.
-        where = f"{method} {path}"
+        where = f'{method} {path}'
         if status < 400:
             # The empty-body success path lives UNDER the status check: a
             # 4xx/5xx with an empty body is a FAILURE (raise below), never
@@ -253,35 +253,35 @@ class LatitudeClient:
             # so no raw exception escapes a LatitudeError-only caller.
             except ValueError as exc:
                 raise LatitudeError(
-                    f"{where}: response was not JSON ({exc})") from exc
+                    f'{where}: response was not JSON ({exc})') from exc
         # Failure: JSON:API errors[] objects.
         errors: List[Dict[str, Any]] = []
         try:
             parsed = json.loads(raw)
-            if isinstance(parsed, dict) and isinstance(parsed.get("errors"),
+            if isinstance(parsed, dict) and isinstance(parsed.get('errors'),
                                                        list):
-                errors = [e for e in parsed["errors"] if isinstance(e, dict)]
+                errors = [e for e in parsed['errors'] if isinstance(e, dict)]
         except (ValueError, AttributeError):
             pass
         first = errors[0] if errors else {}
-        detail = str(first.get("detail") or first.get("title") or "")[:300]
-        code = str(first.get("code") or "")
+        detail = str(first.get('detail') or first.get('title') or '')[:300]
+        code = str(first.get('code') or '')
         if status == 429:
             raise LatitudeRateLimited(
-                f"{where}: rate limited ({code or 'RATE_LIMIT_EXCEEDED'}); "
-                f"detail: {detail}",
+                f'{where}: rate limited ({code or "RATE_LIMIT_EXCEEDED"}); '
+                f'detail: {detail}',
                 retry_after_s=_retry_after_s(raw),
             )
         if status == 401:
             raise LatitudeAuthError(
-                f"{where}: HTTP 401. Check {API_KEY_ENV} (or rotate the key in "
-                "the Latitude.sh dashboard).")
+                f'{where}: HTTP 401. Check {API_KEY_ENV} (or rotate the key in '
+                'the Latitude.sh dashboard).')
         if status == 404:
-            raise LatitudeNotFoundError(f"{where}: not found ({detail})")
+            raise LatitudeNotFoundError(f'{where}: not found ({detail})')
         if errors:
-            raise LatitudeError(f"{where}: HTTP {status}: {code}: {detail}")
+            raise LatitudeError(f'{where}: HTTP {status}: {code}: {detail}')
         raise LatitudeError(
-            f"{where}: HTTP {status}: {raw[:200].decode('utf-8', 'replace')}")
+            f'{where}: HTTP {status}: {raw[:200].decode("utf-8", "replace")}')
 
     def _paginate(
             self,
@@ -296,23 +296,23 @@ class LatitudeClient:
         out: List[Dict[str, Any]] = []
         for page in range(1, MAX_PAGES + 1):
             query = dict(params or {})
-            query["page[number]"] = page
-            query["page[size]"] = PAGE_SIZE
-            payload = self._call("GET", path, params=query) or {}
-            rows = _jsonapi_data(payload, f"GET {path} page {page}")
+            query['page[number]'] = page
+            query['page[size]'] = PAGE_SIZE
+            payload = self._call('GET', path, params=query) or {}
+            rows = _jsonapi_data(payload, f'GET {path} page {page}')
             out.extend(rows)
             if len(rows) < PAGE_SIZE:
                 return out
         raise LatitudeError(
-            f"GET {path}: more than {MAX_PAGES} pages; refusing to silently "
-            "truncate")
+            f'GET {path}: more than {MAX_PAGES} pages; refusing to silently '
+            'truncate')
 
     # -- account ----------------------------------------------------------
 
     def get_profile(self) -> Dict[str, Any]:
         payload = _jsonapi_object(
-            self._call("GET", "/user/profile") or {}, "GET /user/profile")
-        data = payload.get("data")
+            self._call('GET', '/user/profile') or {}, 'GET /user/profile')
+        data = payload.get('data')
         return data if isinstance(data, dict) else {}
 
     # -- projects ---------------------------------------------------------
@@ -320,28 +320,28 @@ class LatitudeClient:
     def list_projects(self,
                       *,
                       slug: Optional[str] = None) -> List[Dict[str, Any]]:
-        params = {"filter[slug]": slug} if slug else None
-        return self._paginate("/projects", params)
+        params = {'filter[slug]': slug} if slug else None
+        return self._paginate('/projects', params)
 
     def create_project(self,
                        name: str,
-                       description: str = "") -> Dict[str, Any]:
-        attributes: Dict[str, Any] = {"name": name}
+                       description: str = '') -> Dict[str, Any]:
+        attributes: Dict[str, Any] = {'name': name}
         if description:
-            attributes["description"] = description
+            attributes['description'] = description
         payload = _jsonapi_object(
             self._call(
-                "POST",
-                "/projects",
-                body={"data": {
-                    "type": "projects",
-                    "attributes": attributes
+                'POST',
+                '/projects',
+                body={'data': {
+                    'type': 'projects',
+                    'attributes': attributes
                 }},
-            ) or {}, "POST /projects")
-        data = payload.get("data")
-        if not isinstance(data, dict) or not data.get("id"):
+            ) or {}, 'POST /projects')
+        data = payload.get('data')
+        if not isinstance(data, dict) or not data.get('id'):
             raise LatitudeError(
-                f"POST /projects returned no id: {sorted(payload)}")
+                f'POST /projects returned no id: {sorted(payload)}')
         return data
 
     def ensure_project(self, name: str) -> str:
@@ -356,13 +356,13 @@ class LatitudeClient:
         """
         wanted = name.strip().lower()
         for project in self.list_projects():
-            attrs = _jsonapi_attributes(project, "GET /projects")
-            if (str(attrs.get("slug") or "").lower() == wanted or
-                    str(attrs.get("name") or "").lower() == wanted):
-                project_id = project.get("id")
+            attrs = _jsonapi_attributes(project, 'GET /projects')
+            if (str(attrs.get('slug') or '').lower() == wanted or
+                    str(attrs.get('name') or '').lower() == wanted):
+                project_id = project.get('id')
                 if project_id:
                     return str(project_id)
-        return str(self.create_project(name)["id"])
+        return str(self.create_project(name)['id'])
 
     # -- plans ------------------------------------------------------------
 
@@ -373,32 +373,32 @@ class LatitudeClient:
         are interpreted by the catalog fetcher, which must be the one place
         that decides what the lane is willing to rent.
         """
-        return self._paginate("/plans", {"filter[gpu]": "true"})
+        return self._paginate('/plans', {'filter[gpu]': 'true'})
 
     # -- ssh keys ---------------------------------------------------------
 
     def list_ssh_keys(self) -> List[Dict[str, Any]]:
-        return self._paginate("/ssh_keys")
+        return self._paginate('/ssh_keys')
 
     def create_ssh_key(self, name: str, public_key: str) -> Dict[str, Any]:
         payload = _jsonapi_object(
             self._call(
-                "POST",
-                "/ssh_keys",
+                'POST',
+                '/ssh_keys',
                 body={
-                    "data": {
-                        "type": "ssh_keys",
-                        "attributes": {
-                            "name": name,
-                            "public_key": public_key
+                    'data': {
+                        'type': 'ssh_keys',
+                        'attributes': {
+                            'name': name,
+                            'public_key': public_key
                         }
                     }
                 },
-            ) or {}, "POST /ssh_keys")
-        data = payload.get("data")
-        if not isinstance(data, dict) or not data.get("id"):
+            ) or {}, 'POST /ssh_keys')
+        data = payload.get('data')
+        if not isinstance(data, dict) or not data.get('id'):
             raise LatitudeError(
-                f"POST /ssh_keys returned no id: {sorted(payload)}")
+                f'POST /ssh_keys returned no id: {sorted(payload)}')
         return data
 
     def ensure_ssh_key(self, name: str, public_key: str) -> str:
@@ -411,14 +411,14 @@ class LatitudeClient:
         wanted = public_key.strip().split()
         wanted_material = wanted[1] if len(wanted) > 1 else public_key.strip()
         for key in self.list_ssh_keys():
-            attrs = _jsonapi_attributes(key, "GET /ssh_keys")
-            existing = str(attrs.get("public_key") or "").strip().split()
-            material = existing[1] if len(existing) > 1 else ""
+            attrs = _jsonapi_attributes(key, 'GET /ssh_keys')
+            existing = str(attrs.get('public_key') or '').strip().split()
+            material = existing[1] if len(existing) > 1 else ''
             if material and material == wanted_material:
-                key_id = key.get("id")
+                key_id = key.get('id')
                 if key_id:
                     return str(key_id)
-        return str(self.create_ssh_key(name, public_key)["id"])
+        return str(self.create_ssh_key(name, public_key)['id'])
 
     # -- servers ----------------------------------------------------------
 
@@ -431,47 +431,47 @@ class LatitudeClient:
         operating_system: str,
         hostname: str,
         ssh_key_ids: List[str],
-        billing: str = "hourly",
+        billing: str = 'hourly',
     ) -> Dict[str, Any]:
         payload = _jsonapi_object(
             self._call(
-                "POST",
-                "/servers",
+                'POST',
+                '/servers',
                 body={
-                    "data": {
-                        "type": "servers",
-                        "attributes": {
-                            "project": project,
-                            "plan": plan,
-                            "site": site,
-                            "operating_system": operating_system,
-                            "hostname": hostname,
-                            "ssh_keys": ssh_key_ids,
-                            "billing": billing,
+                    'data': {
+                        'type': 'servers',
+                        'attributes': {
+                            'project': project,
+                            'plan': plan,
+                            'site': site,
+                            'operating_system': operating_system,
+                            'hostname': hostname,
+                            'ssh_keys': ssh_key_ids,
+                            'billing': billing,
                         }
                     }
                 },
-            ) or {}, "POST /servers")
-        data = payload.get("data")
-        if not isinstance(data, dict) or not data.get("id"):
+            ) or {}, 'POST /servers')
+        data = payload.get('data')
+        if not isinstance(data, dict) or not data.get('id'):
             raise LatitudeError(
-                f"POST /servers returned no id: {sorted(payload)}")
+                f'POST /servers returned no id: {sorted(payload)}')
         return data
 
     def get_server(self, server_id: str) -> Dict[str, Any]:
         payload = _jsonapi_object(
-            self._call("GET", f"/servers/{server_id}") or {},
-            f"GET /servers/{server_id}")
-        data = payload.get("data")
+            self._call('GET', f'/servers/{server_id}') or {},
+            f'GET /servers/{server_id}')
+        data = payload.get('data')
         if not isinstance(data, dict):
-            raise LatitudeError(f"GET /servers/{server_id}: no data object")
+            raise LatitudeError(f'GET /servers/{server_id}: no data object')
         return data
 
     def delete_server(self, server_id: str) -> None:
         """DELETE is the ONLY way to stop hourly billing (a power_off keeps
         the meter running), so terminate paths call this and treat 404 as
         success (idempotent teardown)."""
-        self._call("DELETE", f"/servers/{server_id}")
+        self._call('DELETE', f'/servers/{server_id}')
 
     def list_servers(self,
                      *,
@@ -481,20 +481,20 @@ class LatitudeClient:
         The exact-match filter is what reconcile uses — a prefix filter can
         match another cluster whose name merely starts with ours.
         """
-        params = {"filter[hostname][eql]": hostname} if hostname else None
-        return self._paginate("/servers", params)
+        params = {'filter[hostname][eql]': hostname} if hostname else None
+        return self._paginate('/servers', params)
 
     # -- accessors --------------------------------------------------------
 
     @staticmethod
     def server_status(server: Dict[str, Any]) -> str:
-        attrs = _jsonapi_attributes(server, "server")
-        return str(attrs.get("status") or "").strip().lower()
+        attrs = _jsonapi_attributes(server, 'server')
+        return str(attrs.get('status') or '').strip().lower()
 
     @staticmethod
     def primary_ipv4(server: Dict[str, Any]) -> Optional[str]:
-        attrs = _jsonapi_attributes(server, "server")
-        ip = attrs.get("primary_ipv4")
+        attrs = _jsonapi_attributes(server, 'server')
+        ip = attrs.get('primary_ipv4')
         return str(ip) if ip else None
 
     # -- polling ----------------------------------------------------------
@@ -518,8 +518,8 @@ class LatitudeClient:
         """
         if poll_interval_s < MIN_POLL_INTERVAL_S:
             raise LatitudeError(
-                f"poll_interval_s={poll_interval_s} is below the documented "
-                f"floor of {MIN_POLL_INTERVAL_S}s")
+                f'poll_interval_s={poll_interval_s} is below the documented '
+                f'floor of {MIN_POLL_INTERVAL_S}s')
         deadline = now() + timeout_s
         last_status: Optional[str] = None
         while True:
@@ -531,13 +531,13 @@ class LatitudeClient:
                 return server
             if status == STATUS_FAILED_DEPLOYMENT:
                 raise LatitudeError(
-                    f"server {server_id} entered failed_deployment while "
-                    "waiting for on; not auto-retrying (report and decide)")
+                    f'server {server_id} entered failed_deployment while '
+                    'waiting for on; not auto-retrying (report and decide)')
             if now() >= deadline:
                 raise LatitudeError(
-                    f"server {server_id} still "
-                    f"{last_status or 'provisioning'!r} after "
-                    f"{timeout_s:.0f}s; refusing to wait longer")
+                    f'server {server_id} still '
+                    f'{last_status or "provisioning"!r} after '
+                    f'{timeout_s:.0f}s; refusing to wait longer')
             sleep(poll_interval_s)
 
 
@@ -549,11 +549,11 @@ def _retry_after_s(raw: bytes) -> Optional[float]:
     """
     try:
         parsed = json.loads(raw)
-        errors = parsed.get("errors")
+        errors = parsed.get('errors')
         if isinstance(errors, list) and errors:
-            meta = errors[0].get("meta")
+            meta = errors[0].get('meta')
             if isinstance(meta, dict):
-                value = meta.get("retry_after")
+                value = meta.get('retry_after')
                 if value is not None:
                     value_f = float(value)
                     if 0 < value_f <= 3600:

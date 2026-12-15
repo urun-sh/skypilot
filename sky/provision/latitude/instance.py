@@ -2,7 +2,8 @@
 
 In-tree provider (the fork carries it; see skypilot-controller's
 ``pyproject.toml`` carry inventory). Exposes the exact surface
-``sky.provision`` dispatches to, mirroring ``sky/provision/spheron/instance.py``.
+``sky.provision`` dispatches to, mirroring
+``sky/provision/spheron/instance.py``.
 
 Lifecycle:
 
@@ -27,7 +28,6 @@ Every HTTP call carries an explicit timeout inside the client
 
 from __future__ import annotations
 
-import os
 import typing
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -41,7 +41,7 @@ if typing.TYPE_CHECKING:
 
 logger = sky_logging.init_logger(__name__)
 
-PROVIDER_NAME = "latitude"
+PROVIDER_NAME = 'latitude'
 
 # Bare metal with the stock Ubuntu image: root over SSH, port 22, no NAT
 # port mapping (unlike Vast's proxy dance).
@@ -51,13 +51,13 @@ PROVIDER_NAME = "latitude"
 # with passwordless sudo — the massed-compute/Spheron convention, not the
 # skill manual's `ssh root@<primary_ipv4>`. SkyPilot sudo's for its setup,
 # so only the login name matters.
-SSH_USER = "ubuntu"
+SSH_USER = 'ubuntu'
 SSH_PORT = 22
 
 # The literal the ray template carries until `configure_ssh_info` substitutes
 # the real key into node_config['PublicKey'] (see the check in run_instances
 # for why the literal itself must be refused).
-_SSH_PUBLIC_KEY_PLACEHOLDER = "skypilot:ssh_public_key_content"
+_SSH_PUBLIC_KEY_PLACEHOLDER = 'skypilot:ssh_public_key_content'
 
 # Latitude server status -> SkyPilot cluster status.
 #
@@ -68,19 +68,19 @@ _SSH_PUBLIC_KEY_PLACEHOLDER = "skypilot:ssh_public_key_content"
 # transitional (SkyPilot keeps waiting), except `failed_deployment`, which
 # is a terminal failure surfaced as TERMINATED so reconcile reaps it.
 _STATUS_MAP: Dict[str, Optional[status_lib.ClusterStatus]] = {
-    "on": status_lib.ClusterStatus.UP,
-    "off": status_lib.ClusterStatus.STOPPED,
-    "unknown": None,
-    "deploying": None,
-    "failed_deployment": status_lib.ClusterStatus.STOPPED,
-    "disk_erasing": None,
-    "rescue_mode": status_lib.ClusterStatus.STOPPED,
-    "entering_rescue_mode": None,
-    "exiting_rescue_mode": None,
+    'on': status_lib.ClusterStatus.UP,
+    'off': status_lib.ClusterStatus.STOPPED,
+    'unknown': None,
+    'deploying': None,
+    'failed_deployment': status_lib.ClusterStatus.STOPPED,
+    'disk_erasing': None,
+    'rescue_mode': status_lib.ClusterStatus.STOPPED,
+    'entering_rescue_mode': None,
+    'exiting_rescue_mode': None,
 }
 
 
-def _client() -> "utils.LatitudeClient":
+def _client() -> 'utils.LatitudeClient':
     return utils.client_from_env()
 
 
@@ -104,6 +104,7 @@ def _is_live(server: Dict[str, Any]) -> bool:
     slug. So every server we can see is live; this predicate exists so the
     adoption path reads correctly and the reconciliation can't orphan a box.
     """
+    del server  # every server the API still lists is live
     return True
 
 
@@ -121,8 +122,8 @@ def run_instances(
     live = [s for s in servers if _is_live(s)]
     if len(live) > 1:
         raise utils.LatitudeError(
-            f"cluster {cluster_name_on_cloud!r} has {len(live)} live servers; "
-            "refusing to guess which is the head")
+            f'cluster {cluster_name_on_cloud!r} has {len(live)} live servers; '
+            'refusing to guess which is the head')
 
     created = []
     if live:
@@ -130,10 +131,10 @@ def run_instances(
         status = utils.server_status(server)
         if status == utils.STATUS_FAILED_DEPLOYMENT:
             raise utils.LatitudeError(
-                f"server {server.get('id')} for cluster "
-                f"{cluster_name_on_cloud!r} is in failed_deployment; "
-                "terminate it before relaunching (not auto-retried — "
-                "report and decide)")
+                f'server {server.get("id")} for cluster '
+                f'{cluster_name_on_cloud!r} is in failed_deployment; '
+                'terminate it before relaunching (not auto-retried — '
+                'report and decide)')
         if status in (utils.STATUS_OFF, utils.STATUS_RESCUE_MODE):
             # Adopted boxes in these steady states can never reach `on` on
             # their own: `off` is a hard power-off and `rescue_mode` is a
@@ -144,18 +145,18 @@ def run_instances(
             # PR). Transitional slugs (queued/starting_deploy/...) stay
             # unmapped and keep waiting.
             raise utils.LatitudeError(
-                f"server {server.get('id')} for cluster "
-                f"{cluster_name_on_cloud!r} is {status!r}; it cannot become "
-                "`on` on its own and this integration does not power boxes "
-                "back on — terminate it before relaunching")
+                f'server {server.get("id")} for cluster '
+                f'{cluster_name_on_cloud!r} is {status!r}; it cannot become '
+                '`on` on its own and this integration does not power boxes '
+                'back on — terminate it before relaunching')
     else:
         node_config = config.node_config
-        plan = node_config.get("InstanceType")
+        plan = node_config.get('InstanceType')
         if not plan:
             raise utils.LatitudeError(
                 'node_config is missing InstanceType (the Latitude plan slug, '
-                "e.g. g4-rtx6kpro-large)")
-        operating_system = (node_config.get("latitude_operating_system") or
+                'e.g. g4-rtx6kpro-large)')
+        operating_system = (node_config.get('latitude_operating_system') or
                             utils.DEFAULT_OS)
 
         # node_config['PublicKey'] is the ONE canonical source: backend_utils
@@ -166,15 +167,15 @@ def run_instances(
         # still TRUTHY, a bare `if not public_key` waves garbage into
         # ensure_ssh_key, and the server fails far from the cause (the same
         # trap the Spheron carry documented).
-        public_key = (config.node_config or {}).get("PublicKey")
+        public_key = (config.node_config or {}).get('PublicKey')
         if isinstance(public_key, str):
             public_key = public_key.strip()
         if not public_key or public_key == _SSH_PUBLIC_KEY_PLACEHOLDER:
             raise utils.LatitudeError(
-                "node_config['PublicKey'] is missing or was never "
-                f"substituted (got {public_key!r}); auth.configure_ssh_info "
-                "must run before provisioning — a Latitude server without "
-                "a real public key is unreachable")
+                'node_config[\'PublicKey\'] is missing or was never '
+                f'substituted (got {public_key!r}); auth.configure_ssh_info '
+                'must run before provisioning — a Latitude server without '
+                'a real public key is unreachable')
 
         # The deploy API takes a project ID or slug; the lane's On-demand
         # project is found-or-created by slug so hourly deploys are
@@ -189,11 +190,11 @@ def run_instances(
             operating_system=str(operating_system),
             hostname=cluster_name_on_cloud,
             ssh_key_ids=[ssh_key_id],
-            billing="hourly",
+            billing='hourly',
         )
-        created = [str(server["id"])]
+        created = [str(server['id'])]
 
-    server_id = str(server["id"])
+    server_id = str(server['id'])
     # Readiness is `status == on` (SSH answers on primary_ipv4 only then);
     # the poll fails closed on failure and on deadline.
     client.wait_until_on(server_id)
@@ -233,8 +234,8 @@ def stop_instances(
     """
     del cluster_name_on_cloud, provider_config, worker_only
     raise NotImplementedError(
-        "stop is unsupported on Latitude: power_off keeps billing hourly, "
-        "and DELETE destroys the disk. Use terminate_instances for teardown.")
+        'stop is unsupported on Latitude: power_off keeps billing hourly, '
+        'and DELETE destroys the disk. Use terminate_instances for teardown.')
 
 
 def terminate_instances(
@@ -242,26 +243,30 @@ def terminate_instances(
     provider_config: Optional[Dict[str, Any]] = None,
     worker_only: bool = False,
 ) -> None:
-    """Terminate the cluster's servers (see module docstring: DELETE or bill)."""
-    del provider_config, worker_only  # single-node lane; the head is the cluster
-    if not str(cluster_name_on_cloud or "").strip():
+    """Terminate the cluster's servers.
+
+    See module docstring: DELETE or bill.
+    """
+    # single-node lane; the head is the cluster
+    del provider_config, worker_only
+    if not str(cluster_name_on_cloud or '').strip():
         # An empty identity filters NOTHING on Latitude: list_servers would
         # return EVERY server on the team and this loop would delete the
         # whole account's fleet (CodeRabbit on the PR). Refuse loudly.
         raise utils.LatitudeError(
-            "refusing to terminate with an empty cluster_name_on_cloud: "
-            "that filters nothing and would delete every server on the "
-            "account")
+            'refusing to terminate with an empty cluster_name_on_cloud: '
+            'that filters nothing and would delete every server on the '
+            'account')
     client = _client()
     for server in client.list_servers(hostname=cluster_name_on_cloud):
         if not _is_live(server):
             continue
-        server_id = str(server["id"])
+        server_id = str(server['id'])
         try:
             client.delete_server(server_id)
         except utils.LatitudeNotFoundError:
             # Already deleted server-side: teardown is idempotent.
-            logger.info("server %s already gone on delete", server_id)
+            logger.info('server %s already gone on delete', server_id)
 
 
 def get_cluster_info(
@@ -283,8 +288,8 @@ def get_cluster_info(
     instances: Dict[str, List[common.InstanceInfo]] = {}
     head_instance_id = None
     for server in servers:
-        server_id = str(server["id"])
-        ip = utils.primary_ipv4(server) or ""
+        server_id = str(server['id'])
+        ip = utils.primary_ipv4(server) or ''
         instances[server_id] = [
             common.InstanceInfo(
                 instance_id=server_id,
@@ -295,7 +300,7 @@ def get_cluster_info(
                 ssh_port=SSH_PORT,
                 tags={},
                 node_name=str(
-                    (server.get("attributes") or {}).get("hostname") or
+                    (server.get('attributes') or {}).get('hostname') or
                     server_id),
             )
         ]
@@ -318,7 +323,7 @@ def query_instances(
     provider_config: Optional[Dict[str, Any]] = None,
     non_terminated_only: bool = True,
 ) -> Dict[str, Tuple[Optional[status_lib.ClusterStatus], Optional[str]]]:
-    del cluster_name, provider_config
+    del cluster_name, provider_config, non_terminated_only
     client = _client()
     result: Dict[str, Tuple[Optional[status_lib.ClusterStatus],
                             Optional[str]]] = {}
@@ -330,12 +335,12 @@ def query_instances(
             # treat as in-flight, per the API contract. Never crash the
             # reconcile loop over a slug the platform just invented.
             logger.info(
-                "latitude server %s in unmapped provisioning status %r "
-                "(treated as in-flight)",
-                server.get("id"),
+                'latitude server %s in unmapped provisioning status %r '
+                '(treated as in-flight)',
+                server.get('id'),
                 raw,
             )
-        result[str(server["id"])] = (sky_status, None)
+        result[str(server['id'])] = (sky_status, None)
     return result
 
 

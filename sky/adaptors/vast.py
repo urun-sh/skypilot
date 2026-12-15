@@ -112,7 +112,7 @@ def _patch_sdk_regions():
     natively, that code's `setdefault` is a harmless no-op and can be
     dropped from the table.
     """
-    from vastai import vastai_sdk
+    from vastai import vastai_sdk  # pylint: disable=import-outside-toplevel
 
     # Fail loudly if the SDK internals we patch have moved (version drift)
     if not hasattr(vastai_sdk, '_regions_rev'):
@@ -121,7 +121,7 @@ def _patch_sdk_regions():
             'changed shape. The georegion completion shim needs review. '
             'Expected vastai-sdk 0.2.x (pinned 0.2.5 in skypilot-controller).')
     for code, token in _MISSING_GEOREGIONS.items():
-        vastai_sdk._regions_rev.setdefault(code, token)
+        vastai_sdk._regions_rev.setdefault(code, token)  # pylint: disable=protected-access
 
 
 def _patch_sdk_instances_endpoint():
@@ -143,6 +143,7 @@ def _patch_sdk_instances_endpoint():
     if `vastai.vast.apiurl` moves or disappears, raise rather than let
     the catalog silently regress to a 410.
     """
+    # pylint: disable-next=import-outside-toplevel
     from vastai import vast as _vast_cli
     if not hasattr(_vast_cli, 'apiurl'):
         raise RuntimeError(
@@ -152,11 +153,11 @@ def _patch_sdk_instances_endpoint():
             'skypilot-controller).')
     if getattr(_vast_cli.apiurl, '_skypilot_v1_instances', False):
         return  # already patched — idempotent
-    _orig_apiurl = _vast_cli.apiurl
+    orig_apiurl = _vast_cli.apiurl
 
     def apiurl(args, subpath, query_args=None):
         """Wrap vastai.vast.apiurl; rewrite only the dead collection URL."""
-        url = _orig_apiurl(args, subpath, query_args)
+        url = orig_apiurl(args, subpath, query_args)
         if subpath == '/instances':
             # The collection endpoint is dead on v0; per-id routes stay v0.
             return url.replace('/api/v0/instances?', '/api/v1/instances/?', 1)
@@ -194,16 +195,16 @@ def _patch_sdk_min_bid():
     if the hook table moves or renames, raise rather than let the catalog
     silently regress to $0.00 spot prices.
     """
-    from vastai import vastai_sdk
+    from vastai import vastai_sdk  # pylint: disable=import-outside-toplevel
 
     hook_name = 'search__offers'
-    if hook_name not in vastai_sdk._hooks:
+    if hook_name not in vastai_sdk._hooks:  # pylint: disable=protected-access
         raise RuntimeError(
             'vastai-sdk internal _hooks lacks a search__offers entry — the '
             'SDK has changed shape. The min_bid restoration shim needs '
             'review. Expected vastai-sdk 0.2.x (pinned 0.2.5 in '
             'skypilot-controller).')
-    formatter = vastai_sdk._hooks[hook_name][1]
+    formatter = vastai_sdk._hooks[hook_name][1]  # pylint: disable=protected-access
     if getattr(formatter, '_skypilot_raw_min_bid', False):
         return  # already patched — idempotent
 
@@ -225,7 +226,7 @@ def _patch_sdk_min_bid():
     # rejects the marker on a function object (the endpoint shim's
     # apiurl._skypilot_v1_instances carries the same red).
     setattr(query_formatter, '_skypilot_raw_min_bid', True)
-    vastai_sdk._hooks[hook_name][1] = query_formatter
+    vastai_sdk._hooks[hook_name][1] = query_formatter  # pylint: disable=protected-access
 
 
 def import_package(func):

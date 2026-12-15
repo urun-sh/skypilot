@@ -634,8 +634,8 @@ class ApiServerTimeoutError(ApiServerConnectionError):
     handlers keep working.
     """
 
-    def __init__(self, server_url: str):
-        RuntimeError.__init__(
+    def __init__(self, server_url: str):  # pylint: disable=super-init-not-called
+        RuntimeError.__init__(  # pylint: disable=non-parent-init-called
             self,
             f'SkyPilot API server at {server_url} is running but too slow to '
             f'answer health checks (probable overload). Not attempting to '

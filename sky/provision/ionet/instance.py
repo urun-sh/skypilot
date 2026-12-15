@@ -230,9 +230,8 @@ def run_instances(
             utils.DEFAULT_IMAGE_TYPE)
     else:
         deployment_id = utils.IonetClient.deployment_id(existing)
-        logger.info(
-            'adopting existing io.net deployment %s for cluster %r',
-            deployment_id, cluster_name_on_cloud)
+        logger.info('adopting existing io.net deployment %s for cluster %r',
+                    deployment_id, cluster_name_on_cloud)
 
     # Readiness is status 'running'; the poll fails closed on the
     # deadline (a stuck deploy must become a failed runner, not an
@@ -322,8 +321,8 @@ def get_cluster_info(
     client = _client()
     deployment = _find_by_name(client, cluster_name_on_cloud)
     deployment_id = utils.IonetClient.deployment_id(deployment or {})
-    if deployment_id and client.deployment_status(
-            deployment or {}) == utils.STATUS_RUNNING:
+    if deployment_id and client.deployment_status(deployment or
+                                                  {}) == utils.STATUS_RUNNING:
         # The SSH source is the worker row: ssh_access (the full command
         # string) with the network_services public_ip/public_port
         # fallback; the user rides in the command string itself.
@@ -347,11 +346,11 @@ def get_cluster_info(
                     node_name=cluster_name_on_cloud,
                 )
             ]
-        return common.ClusterInfo(instances=instances,
-                                  head_instance_id=(
-                                      deployment_id if instances else None),
-                                  provider_name=PROVIDER_NAME,
-                                  ssh_user=ssh_user)
+        return common.ClusterInfo(
+            instances=instances,
+            head_instance_id=(deployment_id if instances else None),
+            provider_name=PROVIDER_NAME,
+            ssh_user=ssh_user)
     return common.ClusterInfo(instances={},
                               head_instance_id=None,
                               provider_name=PROVIDER_NAME)

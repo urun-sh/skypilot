@@ -79,13 +79,13 @@ import urllib.parse
 import urllib.request
 
 # The MCP server (JSON-RPC 2.0 over streamable HTTP).
-MCP_BASE = "https://mcp.ornn.com/mcp"
+MCP_BASE = 'https://mcp.ornn.com/mcp'
 
 # The OAuth authorization server's token endpoint.
-TOKEN_URL = "https://compute.ornn.com/v1/auth/mcp/token"
+TOKEN_URL = 'https://compute.ornn.com/v1/auth/mcp/token'
 
 # Identifies the integration to the provider's logs.
-USER_AGENT = "urun-skypilot-ornn/0.1 (+https://urun.sh)"
+USER_AGENT = 'urun-skypilot-ornn/0.1 (+https://urun.sh)'
 
 # One timeout for EVERY request, including the reads inside poll loops —
 # the point is the bound, not the value.
@@ -118,28 +118,28 @@ _ACCESS_TOKEN_MARGIN_S = 60
 # {"client_id": ..., "client_secret": ..., "refresh_token": ...}.
 # (A refresh-token-only env CANNOT work: the exchange requires
 # client_id + client_secret — the 401 receipt.)
-CREDENTIALS_ENV = "ORNN_MCP_CREDENTIALS"
-CREDENTIALS_FILE = "~/.ornn/mcp-credentials"
-CLIENT_FILE = "~/.ornn/mcp-client.json"
+CREDENTIALS_ENV = 'ORNN_MCP_CREDENTIALS'
+CREDENTIALS_FILE = '~/.ornn/mcp-credentials'
+CLIENT_FILE = '~/.ornn/mcp-client.json'
 
 # Reservation / order statuses (receipts 2026-10-08; open sets — anything
 # unmapped is transitional and keeps waiting).
-STATUS_ACTIVE = "active"
-STATUS_COMPLETED = "completed"
-STATUS_CANCELLED = "cancelled"
-ORDER_RUNNING = "running"
-ORDER_ENDED = "ended"
+STATUS_ACTIVE = 'active'
+STATUS_COMPLETED = 'completed'
+STATUS_CANCELLED = 'cancelled'
+ORDER_RUNNING = 'running'
+ORDER_ENDED = 'ended'
 
 # Manual activation refusal bodies.
-REFUSAL_IMAGE_REQUIRED = "image_required"
-REFUSAL_NOT_FOUND = "not_found"
+REFUSAL_IMAGE_REQUIRED = 'image_required'
+REFUSAL_NOT_FOUND = 'not_found'
 # ornn_access_show refuses with this body while a fresh fill is still
 # pendingOperation=activate — the fill→deploy window (measured ~4 min,
 # 2026-10-08 receipts). A live fill died +16s on this refusal (ENG-580,
 # 2026-10-20: order 57829c4e filled at $1.80, wait_until_ready raised
 # before the VM could deploy). In wait_until_ready it is a POLL signal,
 # bounded by the deadline like any other not-yet-ready state.
-ACCESS_PENDING_REFUSAL = "cannot launch in its current state"
+ACCESS_PENDING_REFUSAL = 'cannot launch in its current state'
 
 
 class OrnnError(RuntimeError):
@@ -208,10 +208,10 @@ class OrnnCredentials:
     ):
         if not client_id or not client_secret or not refresh_token:
             raise OrnnAuthError(
-                "Ornn credential is incomplete: expects the JSON blob "
-                f"{CREDENTIALS_ENV} with client_id, client_secret and "
-                "refresh_token (a refresh-token-only credential cannot "
-                "refresh: the exchange requires client_id + client_secret)")
+                'Ornn credential is incomplete: expects the JSON blob '
+                f'{CREDENTIALS_ENV} with client_id, client_secret and '
+                'refresh_token (a refresh-token-only credential cannot '
+                'refresh: the exchange requires client_id + client_secret)')
         self._client_id = client_id
         self._client_secret = client_secret
         self._refresh_token = refresh_token
@@ -230,58 +230,58 @@ class OrnnCredentials:
         credentials_env: str = CREDENTIALS_ENV,
         credentials_file: str = CREDENTIALS_FILE,
         client_file: str = CLIENT_FILE,
-    ) -> "OrnnCredentials":
+    ) -> 'OrnnCredentials':
         """The credential from the env JSON blob, else the local files."""
-        raw = os.environ.get(credentials_env, "").strip()
+        raw = os.environ.get(credentials_env, '').strip()
         if raw:
             try:
                 blob = json.loads(raw)
             except ValueError as exc:
                 raise OrnnAuthError(
-                    f"{credentials_env} is not valid JSON ({exc})") from exc
+                    f'{credentials_env} is not valid JSON ({exc})') from exc
             if not isinstance(blob, dict):
                 raise OrnnAuthError(
-                    f"{credentials_env} must be a JSON object with "
-                    "client_id, client_secret and refresh_token")
+                    f'{credentials_env} must be a JSON object with '
+                    'client_id, client_secret and refresh_token')
             return cls(
-                str(blob.get("client_id") or ""),
-                str(blob.get("client_secret") or ""),
-                str(blob.get("refresh_token") or ""),
+                str(blob.get('client_id') or ''),
+                str(blob.get('client_secret') or ''),
+                str(blob.get('refresh_token') or ''),
             )
         creds_path = Path(credentials_file).expanduser()
         if not creds_path.is_file():
             raise OrnnAuthError(
-                f"no Ornn credential: {credentials_env} is unset and "
-                f"{credentials_file} does not exist")
+                f'no Ornn credential: {credentials_env} is unset and '
+                f'{credentials_file} does not exist')
         try:
-            blob = json.loads(creds_path.read_text(encoding="utf-8"))
+            blob = json.loads(creds_path.read_text(encoding='utf-8'))
         except (OSError, ValueError) as exc:
             raise OrnnAuthError(
-                f"cannot read Ornn credential file {credentials_file} ({exc})"
+                f'cannot read Ornn credential file {credentials_file} ({exc})'
             ) from exc
         # The file store keeps the rotated pair; the client registration
         # (client_id/client_secret) lives beside it.
         client_path = Path(client_file).expanduser()
-        client_id = str(blob.get("client_id") or "")
-        client_secret = str(blob.get("client_secret") or "")
+        client_id = str(blob.get('client_id') or '')
+        client_secret = str(blob.get('client_secret') or '')
         # The token store may carry only the rotating pair; the RFC 7591
         # client registration (client_id + client_secret) lives beside it.
         if client_path.is_file():
             try:
                 client_blob = json.loads(
-                    client_path.read_text(encoding="utf-8"))
+                    client_path.read_text(encoding='utf-8'))
                 if isinstance(client_blob, dict):
                     if not client_id:
-                        client_id = str(client_blob.get("client_id") or "")
+                        client_id = str(client_blob.get('client_id') or '')
                     if not client_secret:
                         client_secret = str(
-                            client_blob.get("client_secret") or "")
+                            client_blob.get('client_secret') or '')
             except (OSError, ValueError):
                 pass
         return cls(
             client_id,
             client_secret,
-            str(blob.get("refresh_token") or ""),
+            str(blob.get('refresh_token') or ''),
             persist_path=str(creds_path),
         )
 
@@ -317,23 +317,23 @@ class OrnnCredentials:
         endpoint requires the secret — 401 ``invalid_client`` otherwise).
         """
         body = urllib.parse.urlencode({
-            "grant_type": "refresh_token",
-            "refresh_token": self._refresh_token,
-            "client_id": self._client_id,
-            "client_secret": self._client_secret,
-        }).encode("utf-8")
+            'grant_type': 'refresh_token',
+            'refresh_token': self._refresh_token,
+            'client_id': self._client_id,
+            'client_secret': self._client_secret,
+        }).encode('utf-8')
         headers = {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": USER_AGENT,
-            "Accept": "application/json",
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'User-Agent': USER_AGENT,
+            'Accept': 'application/json',
         }
         if transport is not None:
-            status, raw = transport("POST", TOKEN_URL, headers, body)
+            status, raw = transport('POST', TOKEN_URL, headers, body)
         else:
             req = urllib.request.Request(TOKEN_URL,
                                          data=body,
                                          headers=headers,
-                                         method="POST")
+                                         method='POST')
             try:
                 with urllib.request.urlopen(req, timeout=timeout_s) as resp:
                     status, raw = resp.status, resp.read()
@@ -342,36 +342,36 @@ class OrnnCredentials:
                     status, raw = exc.code, exc.read()
                 except (TimeoutError, OSError) as read_exc:
                     raise OrnnError(
-                        "POST token endpoint failed reading the error "
-                        f"body: {read_exc}") from read_exc
+                        'POST token endpoint failed reading the error '
+                        f'body: {read_exc}') from read_exc
             except urllib.error.URLError as exc:  # pragma: no cover
                 raise OrnnError(
-                    f"POST token endpoint failed: {exc.reason}") from exc
+                    f'POST token endpoint failed: {exc.reason}') from exc
             except (TimeoutError, OSError) as exc:
-                raise OrnnError(f"POST token endpoint failed: {exc}") from exc
+                raise OrnnError(f'POST token endpoint failed: {exc}') from exc
         if status in (400, 401):
             raise OrnnAuthError(
-                "Ornn token refresh was refused (HTTP "
-                f"{status}); the credential's refresh token chain is broken "
-                "— re-authorize the MCP OAuth client")
+                'Ornn token refresh was refused (HTTP '
+                f'{status}); the credential\'s refresh token chain is broken '
+                '— re-authorize the MCP OAuth client')
         if status != 200 or not raw:
-            raise OrnnError(f"Ornn token refresh returned HTTP {status} "
-                            f"({raw[:120].decode('utf-8', 'replace')!r})")
+            raise OrnnError(f'Ornn token refresh returned HTTP {status} '
+                            f'({raw[:120].decode("utf-8", "replace")!r})')
         try:
             payload = json.loads(raw)
         except ValueError as exc:
             raise OrnnError(
-                f"Ornn token refresh returned non-JSON ({exc})") from exc
-        if not isinstance(payload, dict) or not payload.get("access_token"):
-            raise OrnnError("Ornn token refresh returned no access_token: "
-                            f"{sorted(payload)}")
+                f'Ornn token refresh returned non-JSON ({exc})') from exc
+        if not isinstance(payload, dict) or not payload.get('access_token'):
+            raise OrnnError('Ornn token refresh returned no access_token: '
+                            f'{sorted(payload)}')
         # BOTH tokens rotate; persist before the next call (the old refresh
         # token is single-use by contract).
-        self._access_token = str(payload["access_token"])
+        self._access_token = str(payload['access_token'])
         self._access_expires_at = time.time() + float(
-            payload.get("expires_in") or 3600) - _ACCESS_TOKEN_MARGIN_S
-        if payload.get("refresh_token"):
-            self._refresh_token = str(payload["refresh_token"])
+            payload.get('expires_in') or 3600) - _ACCESS_TOKEN_MARGIN_S
+        if payload.get('refresh_token'):
+            self._refresh_token = str(payload['refresh_token'])
         self.persist()
         return self._access_token
 
@@ -381,21 +381,21 @@ class OrnnCredentials:
             return
         path = Path(self._persist_path)
         blob = {
-            "client_id": self._client_id,
-            "client_secret": self._client_secret,
-            "refresh_token": self._refresh_token,
-            "access_token": self._access_token,
-            "expires_in": int(max(0.0, self._access_expires_at - time.time())),
+            'client_id': self._client_id,
+            'client_secret': self._client_secret,
+            'refresh_token': self._refresh_token,
+            'access_token': self._access_token,
+            'expires_in': int(max(0.0, self._access_expires_at - time.time())),
         }
         existing = {}
         try:
-            existing = json.loads(path.read_text(encoding="utf-8"))
+            existing = json.loads(path.read_text(encoding='utf-8'))
             if not isinstance(existing, dict):
                 existing = {}
         except (OSError, ValueError):
             existing = {}
         existing.update(blob)
-        path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
+        path.write_text(json.dumps(existing, indent=2), encoding='utf-8')
         os.chmod(path, 0o600)
 
 
@@ -408,7 +408,7 @@ class OrnnClient:
     ``(method, url, headers, payload) -> (status, bytes)``.
     """
 
-    _JSONRPC_PROTOCOL = "2025-03-26"
+    _JSONRPC_PROTOCOL = '2025-03-26'
 
     def __init__(
         self,
@@ -421,7 +421,7 @@ class OrnnClient:
         sleep: Callable[[float], None] = time.sleep,
     ):
         self._credentials = credentials
-        self._base_url = base_url.rstrip("/")
+        self._base_url = base_url.rstrip('/')
         self._timeout_s = timeout_s
         self._transport = transport
         self._sleep = sleep
@@ -452,14 +452,14 @@ class OrnnClient:
                 return exc.code, exc.read()
             except (TimeoutError, OSError) as read_exc:
                 raise OrnnError(
-                    f"{method} {url.split('?')[0]} failed reading the error "
-                    f"body: {read_exc}") from read_exc
+                    f'{method} {url.split("?")[0]} failed reading the error '
+                    f'body: {read_exc}') from read_exc
         except urllib.error.URLError as exc:  # pragma: no cover - network
             raise OrnnError(
-                f"{method} {url.split('?')[0]} failed: {exc.reason}") from exc
+                f'{method} {url.split("?")[0]} failed: {exc.reason}') from exc
         except (TimeoutError, OSError) as exc:
             raise OrnnError(
-                f"{method} {url.split('?')[0]} failed: {exc}") from exc
+                f'{method} {url.split("?")[0]} failed: {exc}') from exc
 
     def _request_once(
         self,
@@ -474,38 +474,40 @@ class OrnnClient:
 
     def _parse_body(self, raw: bytes) -> Any:
         """JSON or SSE (``data:`` lines); a loud protocol error otherwise."""
-        text = raw.decode("utf-8", "replace")
+        text = raw.decode('utf-8', 'replace')
         stripped = text.lstrip()
-        if stripped.startswith("data:") or "\ndata:" in text:
+        if stripped.startswith('data:') or '\ndata:' in text:
             for line in text.splitlines():
-                if line.startswith("data:"):
+                if line.startswith('data:'):
                     body = line[5:].strip()
                     if body:
                         return json.loads(body)
-            raise OrnnMcpProtocolError("SSE response with no data lines: "
-                                       f"{text[:200]!r}")
+            raise OrnnMcpProtocolError('SSE response with no data lines: '
+                                       f'{text[:200]!r}')
         return json.loads(text)
 
     def _rpc(self, call: str, params: Optional[Dict[str, Any]]) -> Any:
         """One JSON-RPC request -> the ``result`` (or a typed failure)."""
         self._rpc_id += 1
         request: Dict[str, Any] = {
-            "jsonrpc": "2.0",
-            "id": self._rpc_id,
-            "method": call,
+            'jsonrpc': '2.0',
+            'id': self._rpc_id,
+            'method': call,
         }
         if params is not None:
-            request["params"] = params
-        body = json.dumps(request).encode("utf-8")
-        where = f"JSON-RPC {call}"
+            request['params'] = params
+        body = json.dumps(request).encode('utf-8')
+        where = f'JSON-RPC {call}'
         for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
             headers = {
-                "Authorization": f"Bearer {self._credentials.access_token(transport=self._transport)}",
-                "Content-Type": "application/json",
-                "Accept": "application/json, text/event-stream",
-                "User-Agent": USER_AGENT,
+                'Authorization':
+                    'Bearer ' +
+                    self._credentials.access_token(transport=self._transport),
+                'Content-Type': 'application/json',
+                'Accept': 'application/json, text/event-stream',
+                'User-Agent': USER_AGENT,
             }
-            status, raw = self._request_once("POST", self._base_url, headers,
+            status, raw = self._request_once('POST', self._base_url, headers,
                                              body)
             if status == 429 and attempt < MAX_RATE_LIMIT_RETRIES:
                 # Bounded exponential backoff; no documented limit.
@@ -514,60 +516,60 @@ class OrnnClient:
             break
         if status == 429:
             raise OrnnRateLimitedError(
-                f"{where}: rate limited after {MAX_RATE_LIMIT_RETRIES} "
-                "backoffs")
+                f'{where}: rate limited after {MAX_RATE_LIMIT_RETRIES} '
+                'backoffs')
         if status in (401, 403):
             raise OrnnAuthError(
-                f"{where}: HTTP {status} — the MCP access token was refused; "
-                "refresh/re-authorize the Ornn OAuth credential")
+                f'{where}: HTTP {status} — the MCP access token was refused; '
+                'refresh/re-authorize the Ornn OAuth credential')
         if status != 200:
-            raise OrnnError(f"{where}: HTTP {status}: "
-                            f"{raw[:200].decode('utf-8', 'replace')!r}")
+            raise OrnnError(f'{where}: HTTP {status}: '
+                            f'{raw[:200].decode("utf-8", "replace")!r}')
         if not raw:
-            raise OrnnMcpProtocolError(f"{where}: empty response body")
+            raise OrnnMcpProtocolError(f'{where}: empty response body')
         try:
             envelope = self._parse_body(raw)
         except ValueError as exc:
             raise OrnnMcpProtocolError(
-                f"{where}: response was not JSON ({exc})") from exc
+                f'{where}: response was not JSON ({exc})') from exc
         if not isinstance(envelope, dict):
             raise OrnnMcpProtocolError(
-                f"{where}: response was not a JSON-RPC envelope: "
-                f"{str(envelope)[:200]!r}")
-        if "error" in envelope:
+                f'{where}: response was not a JSON-RPC envelope: '
+                f'{str(envelope)[:200]!r}')
+        if 'error' in envelope:
             # JSON-RPC error level (below the tool's own isError): carry the
             # provider body verbatim.
             raise OrnnMcpProtocolError(
-                f"{where}: {json.dumps(envelope['error'])[:300]}")
-        return envelope.get("result")
+                f'{where}: {json.dumps(envelope["error"])[:300]}')
+        return envelope.get('result')
 
     def _initialize(self) -> None:
         if self._initialized:
             return
         self._rpc(
-            "initialize", {
-                "protocolVersion": self._JSONRPC_PROTOCOL,
-                "capabilities": {},
-                "clientInfo": {
-                    "name": USER_AGENT.split(" ")[0],
-                    "version": "0.1.0"
+            'initialize', {
+                'protocolVersion': self._JSONRPC_PROTOCOL,
+                'capabilities': {},
+                'clientInfo': {
+                    'name': USER_AGENT.split(' ', maxsplit=1)[0],
+                    'version': '0.1.0'
                 },
             })
         self._rpc_id += 1
         # A notification (no id): the server keeps no session (probed), so
         # failures here must not wedge the client.
         body = json.dumps({
-            "jsonrpc": "2.0",
-            "method": "notifications/initialized",
-        }).encode("utf-8")
+            'jsonrpc': '2.0',
+            'method': 'notifications/initialized',
+        }).encode('utf-8')
         headers = {
-            "Authorization": f"Bearer {self._credentials.access_token()}",
-            "Content-Type": "application/json",
-            "Accept": "application/json, text/event-stream",
-            "User-Agent": USER_AGENT,
+            'Authorization': f'Bearer {self._credentials.access_token()}',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json, text/event-stream',
+            'User-Agent': USER_AGENT,
         }
         try:
-            self._request_once("POST", self._base_url, headers, body)
+            self._request_once('POST', self._base_url, headers, body)
         except OrnnError:
             pass
         self._initialized = True
@@ -580,21 +582,21 @@ class OrnnClient:
         typed errors that PRESERVE the provider body.
         """
         self._initialize()
-        result = self._rpc("tools/call", {"name": name, "arguments": arguments})
-        where = f"tools/call {name}"
+        result = self._rpc('tools/call', {'name': name, 'arguments': arguments})
+        where = f'tools/call {name}'
         if not isinstance(result, dict):
             raise OrnnMcpProtocolError(
-                f"{where}: result was not an object: {str(result)[:200]!r}")
-        content = result.get("content")
+                f'{where}: result was not an object: {str(result)[:200]!r}')
+        content = result.get('content')
         if not isinstance(content, list) or not content:
             raise OrnnMcpProtocolError(
-                f"{where}: result has no content: {str(result)[:200]!r}")
+                f'{where}: result has no content: {str(result)[:200]!r}')
         first = content[0]
-        if not isinstance(first, dict) or first.get("type") != "text":
+        if not isinstance(first, dict) or first.get('type') != 'text':
             raise OrnnMcpProtocolError(
-                f"{where}: content[0] is not text: {str(first)[:200]!r}")
-        text = str(first.get("text") or "")
-        if result.get("isError"):
+                f'{where}: content[0] is not text: {str(first)[:200]!r}')
+        text = str(first.get('text') or '')
+        if result.get('isError'):
             return self._refusal(name, text)
         try:
             return json.loads(text)
@@ -609,46 +611,51 @@ class OrnnClient:
                  unparseable_success: bool = False) -> None:
         """Map a refusal body to the typed error that preserves it."""
         body = text.strip()
-        where = f"tools/call {name}"
+        where = f'tools/call {name}'
         if body == REFUSAL_IMAGE_REQUIRED:
             raise OrnnImageBlockedError(
-                f"{where}: Ornn refused manual access activation with "
-                f"'{REFUSAL_IMAGE_REQUIRED}' (reproduced 2026-10-08: neither "
-                "the bid nor the activate call exposes an image argument in "
-                "the live tools/list schema) — not retried; the lane's "
-                "launch path is the bid's auto-launch")
+                f'{where}: Ornn refused manual access activation with '
+                f'\'{REFUSAL_IMAGE_REQUIRED}\' (reproduced 2026-10-08: neither '
+                'the bid nor the activate call exposes an image argument in '
+                'the live tools/list schema) — not retried; the lane\'s '
+                'launch path is the bid\'s auto-launch')
         if body == REFUSAL_NOT_FOUND:
-            raise OrnnNotFoundError(f"{where}: not_found")
+            raise OrnnNotFoundError(f'{where}: not_found')
         if unparseable_success:
             raise OrnnMcpProtocolError(
-                f"{where}: success payload was not JSON: {body[:300]!r}")
-        if body.startswith("Input validation error"):
-            raise OrnnInputError(f"{where}: {body}")
+                f'{where}: success payload was not JSON: {body[:300]!r}')
+        if body.startswith('Input validation error'):
+            raise OrnnInputError(f'{where}: {body}')
         # Funding refusals, cli_route_not_allowed, and every unmapped body
         # stay distinguishable verbatim.
-        raise OrnnError(f"{where}: {body[:500]}")
+        raise OrnnError(f'{where}: {body[:500]}')
 
     # -- identity ----------------------------------------------------------
 
     def whoami(self) -> Dict[str, Any]:
-        payload = self._call_tool("identity_whoami", {})
+        payload = self._call_tool('identity_whoami', {})
         return payload if isinstance(payload, dict) else {}
 
     # -- spot market -------------------------------------------------------
 
     def list_spot_books(self) -> List[Dict[str, Any]]:
-        """All order books (``market_books``); ``bestAskPricePerGpuHourMicroUsd``
-        null = no supply RIGHT NOW (single polls are never stock events)."""
-        payload = self._call_tool("market_books", {})
-        books = payload.get("orderBooks") if isinstance(payload, dict) else None
+        """All order books (``market_books``).
+
+        ``bestAskPricePerGpuHourMicroUsd`` null = no supply RIGHT NOW
+        (single polls are never stock events)."""
+        payload = self._call_tool('market_books', {})
+        books = payload.get('orderBooks') if isinstance(payload, dict) else None
         if not isinstance(books, list):
             raise OrnnMcpProtocolError(
-                "tools/call market_books: expected orderBooks list, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call market_books: expected orderBooks list, got '
+                f'{str(payload)[:200]!r}')
         return books
 
-    def get_spot_book(self, gpu_slug: str, *, region: Optional[str] = None,
-                     sale_type: Optional[str] = None) -> Dict[str, Any]:
+    def get_spot_book(self,
+                      gpu_slug: str,
+                      *,
+                      region: Optional[str] = None,
+                      sale_type: Optional[str] = None) -> Dict[str, Any]:
         """One book's depth (``market_book``): asks/bids ``{gpus, orders,
         pricePerGpuHourMicroUsd}``.
 
@@ -656,27 +663,31 @@ class OrnnClient:
         select between a slug's multiple books. UNMEASURED against the live
         endpoint (the catalog path reads market_books, not this).
         """
-        arguments: Dict[str, Any] = {"gpuSlug": gpu_slug}
+        arguments: Dict[str, Any] = {'gpuSlug': gpu_slug}
         if region is not None:
-            arguments["region"] = region
+            arguments['region'] = region
         if sale_type is not None:
-            arguments["saleType"] = sale_type
-        payload = self._call_tool("market_book", arguments)
+            arguments['saleType'] = sale_type
+        payload = self._call_tool('market_book', arguments)
         if not isinstance(payload, dict):
             raise OrnnMcpProtocolError(
-                f"tools/call market_book({gpu_slug}): expected an object, "
-                f"got {str(payload)[:200]!r}")
+                f'tools/call market_book({gpu_slug}): expected an object, '
+                f'got {str(payload)[:200]!r}')
         return payload
 
-    def list_spot_trades(self, gpu_slug: str, *, region: Optional[str] = None,
-                         sale_type: Optional[str] = None) -> List[Dict[str, Any]]:
-        arguments: Dict[str, Any] = {"gpuSlug": gpu_slug}
+    def list_spot_trades(
+            self,
+            gpu_slug: str,
+            *,
+            region: Optional[str] = None,
+            sale_type: Optional[str] = None) -> List[Dict[str, Any]]:
+        arguments: Dict[str, Any] = {'gpuSlug': gpu_slug}
         if region is not None:
-            arguments["region"] = region
+            arguments['region'] = region
         if sale_type is not None:
-            arguments["saleType"] = sale_type
-        payload = self._call_tool("market_trades", arguments)
-        trades = payload.get("trades") if isinstance(payload, dict) else None
+            arguments['saleType'] = sale_type
+        payload = self._call_tool('market_trades', arguments)
+        trades = payload.get('trades') if isinstance(payload, dict) else None
         return trades if isinstance(trades, list) else []
 
     def quote_market(
@@ -684,7 +695,7 @@ class OrnnClient:
         gpu_slug: str,
         *,
         nodes: int = 1,
-        sale_type: str = "on-demand",
+        sale_type: str = 'on-demand',
         region: Optional[str] = None,
     ) -> Dict[str, Any]:
         """The free fill quote (``market_quote``): per-node capacity,
@@ -697,17 +708,17 @@ class OrnnClient:
         quote's own ``gpusPerNode``.
         """
         arguments: Dict[str, Any] = {
-            "gpuSlug": gpu_slug,
-            "nodes": int(nodes),
-            "saleType": sale_type,
+            'gpuSlug': gpu_slug,
+            'nodes': int(nodes),
+            'saleType': sale_type,
         }
         if region is not None:
-            arguments["region"] = region
-        payload = self._call_tool("market_quote", arguments)
+            arguments['region'] = region
+        payload = self._call_tool('market_quote', arguments)
         if not isinstance(payload, dict):
             raise OrnnMcpProtocolError(
-                "tools/call market_quote: expected an object, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call market_quote: expected an object, got '
+                f'{str(payload)[:200]!r}')
         return payload
 
     def place_spot_bid(
@@ -715,7 +726,7 @@ class OrnnClient:
         gpu_slug: str,
         *,
         nodes: int = 1,
-        sale_type: str = "on-demand",
+        sale_type: str = 'on-demand',
         region: Optional[str] = None,
         idempotency_key: Optional[str] = None,
         confirm: bool = False,
@@ -731,41 +742,43 @@ class OrnnClient:
         probe).
         """
         if not confirm:
-            return self.quote_market(gpu_slug, nodes=nodes,
-                                     sale_type=sale_type, region=region)
+            return self.quote_market(gpu_slug,
+                                     nodes=nodes,
+                                     sale_type=sale_type,
+                                     region=region)
         arguments: Dict[str, Any] = {
-            "gpuSlug": gpu_slug,
-            "nodes": int(nodes),
-            "saleType": sale_type,
+            'gpuSlug': gpu_slug,
+            'nodes': int(nodes),
+            'saleType': sale_type,
         }
         if region is not None:
-            arguments["region"] = region
+            arguments['region'] = region
         if idempotency_key is not None:
-            arguments["idempotencyKey"] = idempotency_key
-        payload = self._call_tool("market_bid", arguments)
+            arguments['idempotencyKey'] = idempotency_key
+        payload = self._call_tool('market_bid', arguments)
         if not isinstance(payload, dict):
             raise OrnnMcpProtocolError(
-                "tools/call market_bid: expected an object, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call market_bid: expected an object, got '
+                f'{str(payload)[:200]!r}')
         return payload
 
     def list_spot_orders(self) -> List[Dict[str, Any]]:
-        payload = self._call_tool("market_orders", {})
-        orders = payload.get("orders") if isinstance(payload, dict) else None
+        payload = self._call_tool('market_orders', {})
+        orders = payload.get('orders') if isinstance(payload, dict) else None
         if not isinstance(orders, list):
             raise OrnnMcpProtocolError(
-                "tools/call market_orders: expected orders list, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call market_orders: expected orders list, got '
+                f'{str(payload)[:200]!r}')
         return orders
 
     def cancel_spot_order(self, order_id: str) -> Dict[str, Any]:
         """Cancel a RESTING bid (``market_cancel``; v2 rename — the
         confirm-gate is gone server-side, so every call is live)."""
-        payload = self._call_tool("market_cancel", {"orderId": order_id})
+        payload = self._call_tool('market_cancel', {'orderId': order_id})
         if not isinstance(payload, dict):
             raise OrnnMcpProtocolError(
-                "tools/call market_cancel: expected an object, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call market_cancel: expected an object, got '
+                f'{str(payload)[:200]!r}')
         return payload
 
     def end_fill(self, fill_id: str) -> Dict[str, Any]:
@@ -783,15 +796,15 @@ class OrnnClient:
         lands here rather than wedging teardown.
         """
         try:
-            payload = self._call_tool("market_end", {"fillId": fill_id})
+            payload = self._call_tool('market_end', {'fillId': fill_id})
         except OrnnError as exc:
-            if ("conflicting operation" in str(exc)):
-                return {"status": "end_already_in_flight", "fillId": fill_id}
+            if 'conflicting operation' in str(exc):
+                return {'status': 'end_already_in_flight', 'fillId': fill_id}
             raise
         if not isinstance(payload, dict):
             raise OrnnMcpProtocolError(
-                "tools/call market_end: expected an object, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call market_end: expected an object, got '
+                f'{str(payload)[:200]!r}')
         return payload
 
     # -- reservations ------------------------------------------------------
@@ -806,34 +819,34 @@ class OrnnClient:
         ``reservationId`` — there is no ``id`` field (live-measured
         2026-11-06) — and the envelope paginates by ``cursor``.
         """
-        arguments: Dict[str, Any] = {"limit": int(limit)}
+        arguments: Dict[str, Any] = {'limit': int(limit)}
         if kind is not None:
-            arguments["kind"] = kind
+            arguments['kind'] = kind
         if status is not None:
-            arguments["status"] = status
-        payload = self._call_tool("reservations_list", arguments)
-        rows = payload.get("reservations") if isinstance(payload,
+            arguments['status'] = status
+        payload = self._call_tool('reservations_list', arguments)
+        rows = payload.get('reservations') if isinstance(payload,
                                                          dict) else None
         if not isinstance(rows, list):
             raise OrnnMcpProtocolError(
-                "tools/call reservations_list: expected reservations "
-                f"list, got {str(payload)[:200]!r}")
+                'tools/call reservations_list: expected reservations '
+                f'list, got {str(payload)[:200]!r}')
         return rows
 
     def show_reservation(self, reservation_id: str) -> Dict[str, Any]:
-        payload = self._call_tool("reservations_show",
-                                  {"reservationId": reservation_id})
+        payload = self._call_tool('reservations_show',
+                                  {'reservationId': reservation_id})
         if not isinstance(payload, dict):
             raise OrnnMcpProtocolError(
-                "tools/call reservations_show: expected an object, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call reservations_show: expected an object, got '
+                f'{str(payload)[:200]!r}')
         return payload
 
     def list_schedules(self,
                        *,
                        listing_kind: Optional[str] = None,
                        gpu_slug: Optional[str] = None,
-                       state: str = "available",
+                       state: str = 'available',
                        page_limit: int = 100) -> List[Dict[str, Any]]:
         """Available listings (``listings_list``) — heavyweight; used ONLY as
         the zero-stock cross-check and never to buy capacity.
@@ -847,45 +860,44 @@ class OrnnClient:
         seen_cursors: set = set()
         pages = 0
         while True:
-            arguments: Dict[str, Any] = {"state": state, "limit": page_limit}
+            arguments: Dict[str, Any] = {'state': state, 'limit': page_limit}
             if listing_kind is not None:
-                arguments["kind"] = listing_kind
+                arguments['kind'] = listing_kind
             if cursor:
-                arguments["cursor"] = cursor
-            payload = self._call_tool("listings_list", arguments)
+                arguments['cursor'] = cursor
+            payload = self._call_tool('listings_list', arguments)
             page = None
             if isinstance(payload, dict):
-                page = payload.get("listings")
+                page = payload.get('listings')
             elif isinstance(payload, list):
                 page = payload
             if not isinstance(page, list):
                 raise OrnnMcpProtocolError(
-                    "tools/call listings_list: expected a listings list, "
-                    f"got {str(payload)[:200]!r}")
+                    'tools/call listings_list: expected a listings list, '
+                    f'got {str(payload)[:200]!r}')
             rows.extend(r for r in page if isinstance(r, dict))
             pages += 1
             # An EMPTY page with a cursor is mid-scan, not the end: keep
             # draining (CodeRabbit on skypilot #88 round 1).
             cursor = None
             if isinstance(payload, dict):
-                nxt = payload.get("nextCursor") or payload.get("cursor")
+                nxt = payload.get('nextCursor') or payload.get('cursor')
                 cursor = str(nxt) if nxt else None
             if not cursor:
                 break
             if cursor in seen_cursors:
                 raise OrnnMcpProtocolError(
-                    "tools/call listings_list: cursor "
-                    f"{cursor[:32]!r} repeats — a server pagination loop, "
-                    "never a listing set")
+                    'tools/call listings_list: cursor '
+                    f'{cursor[:32]!r} repeats — a server pagination loop, '
+                    'never a listing set')
             if pages >= _LISTINGS_MAX_PAGES:
                 raise OrnnMcpProtocolError(
-                    f"tools/call listings_list: drained {_LISTINGS_MAX_PAGES} "
-                    "pages with a cursor remaining — refusing to reason from "
-                    "a truncated listing set")
+                    f'tools/call listings_list: drained {_LISTINGS_MAX_PAGES} '
+                    'pages with a cursor remaining — refusing to reason from '
+                    'a truncated listing set')
             seen_cursors.add(cursor)
         if gpu_slug is not None:
-            rows = [r for r in rows
-                    if str(r.get("gpuSlug") or "") == gpu_slug]
+            rows = [r for r in rows if str(r.get('gpuSlug') or '') == gpu_slug]
         return rows
 
     # -- access ------------------------------------------------------------
@@ -901,13 +913,13 @@ class OrnnClient:
         ``list_storage_targets``); this call is kept for shape parity
         and a future server-side fix.
         """
-        payload = self._call_tool("access_show",
-                                  {"reservationId": reservation_id})
-        nodes = payload.get("nodes") if isinstance(payload, dict) else None
+        payload = self._call_tool('access_show',
+                                  {'reservationId': reservation_id})
+        nodes = payload.get('nodes') if isinstance(payload, dict) else None
         if not isinstance(nodes, list):
             raise OrnnMcpProtocolError(
-                "tools/call access_show: expected nodes list, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call access_show: expected nodes list, got '
+                f'{str(payload)[:200]!r}')
         return nodes
 
     def list_storage_targets(self) -> List[Dict[str, Any]]:
@@ -918,25 +930,26 @@ class OrnnClient:
         address appears here — and nowhere in access_show — within
         minutes of ``access_activate``).
         """
-        payload = self._call_tool("storage_targets", {})
-        targets = payload.get("targets") if isinstance(payload, dict) else None
+        payload = self._call_tool('storage_targets', {})
+        targets = payload.get('targets') if isinstance(payload, dict) else None
         if not isinstance(targets, list):
             raise OrnnMcpProtocolError(
-                "tools/call storage_targets: expected targets list, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call storage_targets: expected targets list, got '
+                f'{str(payload)[:200]!r}')
         return targets
 
     @staticmethod
     def target_for_reservation(targets: List[Dict[str, Any]],
                                reservation_id: str) -> Optional[Dict[str, Any]]:
         """The target row whose ``reservationIds`` name this reservation."""
-        wanted = str(reservation_id or "").strip()
+        wanted = str(reservation_id or '').strip()
         for target in targets:
             if not isinstance(target, dict):
                 continue
-            ids = target.get("reservationIds")
+            ids = target.get('reservationIds')
             if isinstance(ids, list) and wanted in [
-                    str(i) for i in ids if i is not None]:
+                    str(i) for i in ids if i is not None
+            ]:
                 return target
         return None
 
@@ -944,26 +957,28 @@ class OrnnClient:
     def target_node_endpoint(target: Dict[str, Any]) -> Tuple[str, str]:
         """The target's FIRST node (ip, username) — loudly refused when
         absent (never a guessed address for a box that is billing)."""
-        nodes = target.get("nodes")
-        node = next((n for n in (nodes or []) if isinstance(n, dict) and
-                     str(n.get("ip") or "").strip()), None)
+        nodes = target.get('nodes')
+        node = next((n for n in (nodes or [])
+                     if isinstance(n, dict) and str(n.get('ip') or '').strip()),
+                    None)
         if node is None:
             raise OrnnMcpProtocolError(
-                f"storage target carries no node ip: {str(target)[:200]!r}")
-        user = str(target.get("nodeUsername") or "").strip()
+                f'storage target carries no node ip: {str(target)[:200]!r}')
+        user = str(target.get('nodeUsername') or '').strip()
         if not user:
             raise OrnnMcpProtocolError(
-                f"storage target carries no nodeUsername: {str(target)[:200]!r}")
-        return str(node["ip"]).strip(), user
+                f'storage target carries no nodeUsername: {str(target)[:200]!r}'
+            )
+        return str(node['ip']).strip(), user
 
     def activate_access(
         self,
         reservation_id: str,
         ssh_key_ids: List[str],
         *,
-        access_mode: str = "vm",
+        access_mode: str = 'vm',
         machine_count: Optional[int] = None,
-        network_mode: Optional[str] = "public",
+        network_mode: Optional[str] = 'public',
         request_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Boot the reservation's VMs (``access_activate``; the v1
@@ -981,48 +996,45 @@ class OrnnClient:
         in the launch path.
         """
         arguments: Dict[str, Any] = {
-            "reservationId": reservation_id,
-            "sshKeyIds": list(ssh_key_ids),
-            "accessMode": access_mode,
+            'reservationId': reservation_id,
+            'sshKeyIds': list(ssh_key_ids),
+            'accessMode': access_mode,
         }
         if machine_count is not None:
-            arguments["machineCount"] = machine_count
+            arguments['machineCount'] = machine_count
         if network_mode is not None:
-            arguments["networkMode"] = network_mode
+            arguments['networkMode'] = network_mode
         if request_id is not None:
-            arguments["requestId"] = request_id
-        payload = self._call_tool("access_activate", arguments)
+            arguments['requestId'] = request_id
+        payload = self._call_tool('access_activate', arguments)
         if not isinstance(payload, dict):
             raise OrnnMcpProtocolError(
-                "tools/call access_activate: expected an object, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call access_activate: expected an object, got '
+                f'{str(payload)[:200]!r}')
         return payload
 
     # -- ssh keys ----------------------------------------------------------
     def list_ssh_keys(self) -> List[Dict[str, Any]]:
-        payload = self._call_tool("ssh_keys_list", {"limit": 100})
-        keys = payload.get("ssh_keys") if isinstance(payload, dict) else None
+        payload = self._call_tool('ssh_keys_list', {'limit': 100})
+        keys = payload.get('ssh_keys') if isinstance(payload, dict) else None
         if not isinstance(keys, list):
             raise OrnnMcpProtocolError(
-                "tools/call ssh_keys_list: expected ssh_keys list, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call ssh_keys_list: expected ssh_keys list, got '
+                f'{str(payload)[:200]!r}')
         return keys
 
-    def add_ssh_key(self,
-                    public_key: str,
-                    *,
-                    label: str) -> Dict[str, Any]:
+    def add_ssh_key(self, public_key: str, *, label: str) -> Dict[str, Any]:
         """Register an ACCOUNT key (``ssh_keys_add``; the v1
         ``ornn_ssh_keys_add`` rename — v2 has no confirm gate, every
         call is live). The key reaches a VM only via the
         ``access_activate`` call's ``sshKeyIds`` (live-measured
         2026-11-06: later adds do not propagate to booted boxes)."""
-        arguments: Dict[str, Any] = {"publicKey": public_key, "label": label}
-        payload = self._call_tool("ssh_keys_add", arguments)
+        arguments: Dict[str, Any] = {'publicKey': public_key, 'label': label}
+        payload = self._call_tool('ssh_keys_add', arguments)
         if not isinstance(payload, dict):
             raise OrnnMcpProtocolError(
-                "tools/call ssh_keys_add: expected an object, got "
-                f"{str(payload)[:200]!r}")
+                'tools/call ssh_keys_add: expected an object, got '
+                f'{str(payload)[:200]!r}')
         return payload
 
     # -- polling -----------------------------------------------------------
@@ -1053,13 +1065,13 @@ class OrnnClient:
         """
         if poll_interval_s < 5:
             raise OrnnError(
-                f"poll_interval_s={poll_interval_s} is absurdly fast for "
-                "Ornn's security-update first boot")
+                f'poll_interval_s={poll_interval_s} is absurdly fast for '
+                'Ornn\'s security-update first boot')
         deadline = now() + timeout_s
         last_status: Optional[str] = None
         while True:
             reservation = self.show_reservation(reservation_id)
-            status = str(reservation.get("status") or "").strip().lower()
+            status = str(reservation.get('status') or '').strip().lower()
             if status != last_status:
                 last_status = status
             targets = self.list_storage_targets()
@@ -1075,22 +1087,22 @@ class OrnnClient:
                     pass
             if status == STATUS_CANCELLED:
                 raise OrnnCapacityRefusedError(
-                    f"reservation {reservation_id} was cancelled while "
-                    "waiting for the node to surface — a capacity "
-                    "refusal at the current ask, never auto-retried")
+                    f'reservation {reservation_id} was cancelled while '
+                    'waiting for the node to surface — a capacity '
+                    'refusal at the current ask, never auto-retried')
             if status == STATUS_COMPLETED:
                 # A completed reservation with no node can never become
                 # ready on its own — the wedge class, fail-closed.
                 raise OrnnError(
-                    f"reservation {reservation_id} completed "
-                    f"(endReason={reservation.get('endReason')!r}) without "
-                    "ever exposing a node — the wedge class, fail-closed: "
-                    "terminate and report, not retried")
+                    f'reservation {reservation_id} completed '
+                    f'(endReason={reservation.get("endReason")!r}) without '
+                    'ever exposing a node — the wedge class, fail-closed: '
+                    'terminate and report, not retried')
             if now() >= deadline:
                 raise OrnnError(
-                    f"reservation {reservation_id} still "
-                    f"{last_status or 'provisioning'!r} with no node "
-                    f"after {timeout_s:.0f}s; refusing to wait longer "
-                    "(security-update first boot tolerated, deadline "
-                    "is the bound)")
+                    f'reservation {reservation_id} still '
+                    f'{last_status or "provisioning"!r} with no node '
+                    f'after {timeout_s:.0f}s; refusing to wait longer '
+                    '(security-update first boot tolerated, deadline '
+                    'is the bound)')
             sleep(poll_interval_s)

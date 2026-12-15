@@ -81,11 +81,11 @@ def _category_check(service_id='srv_rtxpro6000',
 def _checks(products, region_id=67, free_slots=3, check_failed=False):
     """{serviceId: category-check answer} for every product."""
     return {
-        str(p.get('serviceId') or ''): _category_check(
-            str(p.get('serviceId') or ''),
-            region_id=region_id,
-            free_slots=free_slots,
-            check_failed=check_failed) for p in products
+        str(p.get('serviceId') or ''):
+        _category_check(str(p.get('serviceId') or ''),
+                        region_id=region_id,
+                        free_slots=free_slots,
+                        check_failed=check_failed) for p in products
     }
 
 

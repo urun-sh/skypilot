@@ -1116,7 +1116,9 @@ _API_SERVER_SLOW_HEALTH_RETRIES = 2
 _API_SERVER_SLOW_HEALTH_RETRY_INTERVAL_S = 1.0
 
 
-def _retry_slow_api_server_health(endpoint: str) -> ApiServerStatus:
+def _retry_slow_api_server_health(
+    endpoint: str
+) -> Literal[ApiServerStatus.HEALTHY, ApiServerStatus.NEEDS_AUTH]:
     """Retry a health probe against an alive-but-slow server, lock-free."""
     for _ in range(_API_SERVER_SLOW_HEALTH_RETRIES):
         time.sleep(_API_SERVER_SLOW_HEALTH_RETRY_INTERVAL_S)

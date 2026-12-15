@@ -122,7 +122,7 @@ def parse_instance_type_token(instance_type: str) -> Tuple[str, int]:
     slug, sep, count = str(instance_type or '').rpartition(':')
     if not sep or not slug or not count.isdigit() or int(count) < 1:
         raise QuantacloudCatalogError(
-            f"instance type {instance_type!r} is not a '<gpu-slug>:<count>' "
+            f'instance type {instance_type!r} is not a \'<gpu-slug>:<count>\' '
             'QuantaCloud token')
     return slug, int(count)
 
@@ -174,6 +174,7 @@ def _offer_row(offer: Dict[str, Any]) -> Optional[List[Any]]:
     # contract). Observed live by the Prime lane 2026-10-07 ("catalog
     # price quote failed: 'Gpus'", fork #39) — this is the quantacloud
     # twin of that defect, surfaced by the read-only quote proof.
+    # pylint: disable=protected-access
     gpu_info = fetch_latitude._gpu_info_str(accelerator, int(gpu_count), vram)
     return [
         instance_type_token(slug, int(gpu_count)),

@@ -297,7 +297,8 @@ class Massed(clouds.Cloud):
         """
         if cloud_capability == clouds.CloudCapability.COMPUTE:
             return cls._check_compute_credentials()
-        return False, f'MassedCompute does not support {cloud_capability.value}.'
+        return False, ('MassedCompute does not support '
+                       f'{cloud_capability.value}.')
 
     # -- provisioning ------------------------------------------------------
 
