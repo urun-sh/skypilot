@@ -1,19 +1,10 @@
-import pytest
-
 import sky
-
-# Listing every cloud fetches each catalog; the fork-only ionet/spheron
-# catalogs are not published upstream, so the fetch is a live 404.
-_FORK_CATALOG_404 = ('fork-only ionet/spheron catalogs are not published to '
-                     'skypilot-org/skypilot-catalog v8 (live 404 on '
-                     'catalogs/v8/{ionet,spheron}/vms.csv)')
 
 CLOUDS_TO_TEST = [
     'AWS', 'GCP', 'IBM', 'Azure', 'Lambda', 'OCI', 'scp', 'vsphere', 'nebius'
 ]
 
 
-@pytest.mark.skip(reason=_FORK_CATALOG_404)
 def test_list_accelerators():
     result = sky.list_accelerators()
     assert 'V100' in result, result
@@ -23,7 +14,6 @@ def test_list_accelerators():
     assert 'A100-80GB' in result, result
 
 
-@pytest.mark.skip(reason=_FORK_CATALOG_404)
 def test_list_accelerators_all():
     result = sky.list_accelerators(gpus_only=False)
     assert 'V100' in result, result
@@ -33,7 +23,6 @@ def test_list_accelerators_all():
     assert 'A100-80GB' in result, result
 
 
-@pytest.mark.skip(reason=_FORK_CATALOG_404)
 def test_list_accelerators_name_filter():
     """Test only accelerators with specified name are returned."""
     result = sky.list_accelerators(gpus_only=False, name_filter='V100')
@@ -52,7 +41,6 @@ def test_list_accelerators_region_filter():
     assert all([region == 'us-west-1' for region in all_regions])
 
 
-@pytest.mark.skip(reason=_FORK_CATALOG_404)
 def test_list_accelerators_name_quantity_filter():
     """Test only accelerators with specified name and quantity are returned."""
     result = sky.list_accelerators(name_filter='V100', quantity_filter=4)
@@ -67,7 +55,6 @@ def test_list_accelerators_name_quantity_filter():
     ])
 
 
-@pytest.mark.skip(reason=_FORK_CATALOG_404)
 def test_list_accelerators_positive_quantity_filter():
     """Test only accelerators with specified quantity are returned."""
     result = sky.list_accelerators(quantity_filter=4)

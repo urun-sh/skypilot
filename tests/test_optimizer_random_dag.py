@@ -5,7 +5,6 @@ from typing import Dict, Tuple
 
 import numpy as np
 import pandas as pd
-import pytest
 
 import sky
 from sky import catalog
@@ -178,10 +177,6 @@ def compare_optimization_results(dag: sky.Dag, minimize_cost: bool):
     assert abs(objective - min_objective) < 2
 
 
-@pytest.mark.skip(
-    reason='fork-only ionet/spheron catalogs are not published to '
-    'skypilot-org/skypilot-catalog v8 (live 404 on '
-    'catalogs/v8/{ionet,spheron}/vms.csv)')
 def test_optimizer(enable_all_clouds):
     for seed in range(3):
         dag = generate_random_dag(num_tasks=5, seed=seed)
