@@ -298,6 +298,37 @@ class TestProvisionerLaunch(unittest.TestCase):
             ssh_key_names=['urun-skypilot'],
         )
 
+    def test_launch_refusal_logs_provider_code_in_failover_shape(self):
+        # The provisioner's failure reaches the request log only at DEBUG,
+        # and the user-facing summary is SkyPilot's generic "Failed to
+        # acquire resources in all zones" — identical for a stockout, a
+        # 401 and a 400. The refusal must surface Massed's own code at
+        # WARNING in the GCP failover shape the runner already parses.
+        client = self._launchable_client({})
+        client.launch_instance.side_effect = utils.MassedError(
+            'POST /instance/launch: HTTP 400: no-capacity: sold out',
+            code='no-capacity')
+        with self.assertLogs(provision.logger.name, 'WARNING') as logs:
+            with self.assertRaises(utils.MassedError):
+                self._launch(client, 'gpu_8x_pro_6000_blackwell', None)
+        self.assertEqual(logs.output, [
+            f'WARNING:{provision.logger.name}:Got return code '
+            "'no_capacity' in us-east-7: 'POST /instance/launch: HTTP 400: "
+            "no-capacity: sold out'"
+        ])
+
+    def test_codeless_refusal_logs_its_error_class(self):
+        # A 401 carries no provider code; the class still names the
+        # verdict, so a bad key never reads as an unexplained failure.
+        client = self._launchable_client({})
+        client.launch_instance.side_effect = utils.MassedAuthError(
+            'POST /instance/launch: HTTP 401. Check MASSED_API_KEY')
+        with self.assertLogs(provision.logger.name, 'WARNING') as logs:
+            with self.assertRaises(utils.MassedAuthError):
+                self._launch(client, 'gpu_8x_pro_6000_blackwell', None)
+        self.assertIn("Got return code 'UNAUTHORIZED' in us-east-7: ",
+                      logs.output[0])
+
     def test_missing_instance_type_refuses_before_any_api_call(self):
         client = mock.Mock()
         with mock.patch.object(provision, '_client', return_value=client):
