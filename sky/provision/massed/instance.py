@@ -37,6 +37,7 @@ on 2026-10-21):
 
 from __future__ import annotations
 
+import re
 import time
 import typing
 from typing import Any, Dict, List, Optional, Tuple
@@ -77,6 +78,30 @@ _QUERY_RETRY_INTERVAL_S = 5.0
 
 def _client() -> 'utils.MassedClient':
     return utils.client_from_env()
+
+
+def _log_launch_refusal(exc: 'utils.MassedError', region_name: str) -> None:
+    """Log a create-path refusal in the GCP failover shape, at WARNING.
+
+    SkyPilot's own summary of a failed Massed region is the generic
+    "Failed to acquire resources in all zones" — the same words for a
+    stockout, a 401 and a 400 — and the provisioner writes the real error
+    only at DEBUG. ``Got return code '<CODE>' in <region>: '<message>'``
+    is the line a caller reading the request log already parses for GCP,
+    so the provider's own code reaches it. A codeless error names its
+    class instead; the code is reduced to ``[A-Za-z0-9_]`` so a hyphenated
+    provider code stays one token.
+    """
+    code = re.sub(r'[^A-Za-z0-9_]', '_', exc.code or '')[:64]
+    if not code:
+        if isinstance(exc, utils.MassedAuthError):
+            code = 'UNAUTHORIZED'
+        elif isinstance(exc, utils.MassedRateLimited):
+            code = 'RATE_LIMITED'
+        else:
+            code = 'MASSED_ERROR'
+    logger.warning(f'Got return code {code!r} in {region_name}: '
+                   f'{str(exc).strip(".")!r}')
 
 
 def _sky_status(instance: Dict[str, Any]):
@@ -206,29 +231,33 @@ def run_instances(
     created: List[str] = []
     existing = _find_by_name(client, cluster_name_on_cloud)
     if existing is None:
-        # Disk before anything is created (the key registration included):
-        # the launch API cannot size the disk, so an over-size request is
-        # refused here at zero spend.
-        disk_gb = _requested_disk_gb(config.node_config or {})
-        if disk_gb is not None:
-            _refuse_disk_over_product_storage(client, product_name, disk_gb)
-        # The SSH key is registered by NAME at launch: ensure the
-        # MATERIAL is on the account (matching, not minting duplicates),
-        # then pass the name it is registered under.
-        ssh_key_name = client.ensure_ssh_key(utils.SSH_KEY_NAME, public_key)
-        # The numeric imageId is volatile (a live list); the NAME is the
-        # stable key, re-resolved on every launch.
-        image_id = client.default_image_id()
         # regionName 'any' lets the provider place the box wherever the
         # product has capacity; a pinned catalog Region token pins it.
         region_name = str(region or '').strip() or utils.REGION_ANY
-        instance_uuid = client.launch_instance(
-            image_id=image_id,
-            product_name=product_name,
-            region_name=region_name,
-            instance_name=cluster_name_on_cloud,
-            ssh_key_names=[ssh_key_name],
-        )
+        try:
+            # Disk before anything is created (the key registration
+            # included): the launch API cannot size the disk, so an
+            # over-size request is refused here at zero spend.
+            disk_gb = _requested_disk_gb(config.node_config or {})
+            if disk_gb is not None:
+                _refuse_disk_over_product_storage(client, product_name, disk_gb)
+            # The SSH key is registered by NAME at launch: ensure the
+            # MATERIAL is on the account (matching, not minting
+            # duplicates), then pass the name it is registered under.
+            ssh_key_name = client.ensure_ssh_key(utils.SSH_KEY_NAME, public_key)
+            # The numeric imageId is volatile (a live list); the NAME is
+            # the stable key, re-resolved on every launch.
+            image_id = client.default_image_id()
+            instance_uuid = client.launch_instance(
+                image_id=image_id,
+                product_name=product_name,
+                region_name=region_name,
+                instance_name=cluster_name_on_cloud,
+                ssh_key_names=[ssh_key_name],
+            )
+        except utils.MassedError as exc:
+            _log_launch_refusal(exc, region_name)
+            raise
         created = [instance_uuid]
         logger.info(
             'launched MassedCompute instance %s (product %s, region %s, '
