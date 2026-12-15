@@ -162,7 +162,8 @@ def _usable_gpu_count(hardware: Dict[str, Any]) -> bool:
     return int(count) >= 1
 
 
-def _hardware_row(hardware: Dict[str, Any], in_stock: bool) -> Optional[List[Any]]:
+def _hardware_row(hardware: Dict[str, Any],
+                  in_stock: bool) -> Optional[List[Any]]:
     """One hardware config -> one CSV row when in stock, else None.
 
     Skips (fail closed, never a garbage row): configs with no usable
@@ -200,6 +201,7 @@ def _hardware_row(hardware: Dict[str, Any], in_stock: bool) -> Optional[List[Any
     # (row['Gpus'][0]['MemoryInfo']['SizeInMiB']) — fetch_latitude's
     # builder is the ONE canonical emitter so this lane cannot drift
     # from common.py's contract.
+    # pylint: disable=protected-access
     gpu_info = fetch_latitude._gpu_info_str(accelerator, gpu_count, vram)
     return [
         deploy_id,
@@ -358,10 +360,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         hardware = (fixture.get('data') or {}).get('hardware') \
             or fixture.get('hardware') or []
 
-        def fixture_probe(_row: Dict[str, Any]) -> bool:
+        def fixture_probe(row: Dict[str, Any]) -> bool:
+            del row  # a fixture run accepts every row
             return True
 
-        probe = fixture_probe
+        probe: Callable[[Dict[str, Any]], bool] = fixture_probe
     else:
         # The hardware endpoint is AUTHENTICATED: an unset key raises
         # IonetAuthError from the client (fail loud), it never yields
@@ -374,8 +377,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         # client but fails loud at the first authenticated call (the
         # "not configured" layer, not a silent None).
         probe = make_stock_probe(
-            ionet_api.IonetClient(
-                os.environ.get(args.api_key_env, '').strip()))
+            ionet_api.IonetClient(os.environ.get(args.api_key_env, '').strip()))
 
     rows = list(iter_rows(hardware, probe))
     verify_nonempty(hardware, rows)

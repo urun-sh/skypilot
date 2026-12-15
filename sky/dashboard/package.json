@@ -87,7 +87,7 @@
     "glob@10.3.10": "10.5.0",
     "handlebars": "4.7.10",
     "postcss-selector-parser": "6.1.5",
-    "postcss@8.4.31": "8.5.23",
+    "postcss@8.4.31": "8.5.28",
     "prismjs@~1.27.0": "1.30.0"
   }
 }

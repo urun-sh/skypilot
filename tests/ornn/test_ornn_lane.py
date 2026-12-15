@@ -115,7 +115,11 @@ class _StubClient:
             "bestAskPricePerGpuHourMicroUsd": 2000000
         }]
 
-    def quote_market(self, gpu_slug, *, nodes=1, sale_type="on-demand",
+    def quote_market(self,
+                     gpu_slug,
+                     *,
+                     nodes=1,
+                     sale_type="on-demand",
                      region=None):
         self.calls.append(("quote_market", gpu_slug, nodes, sale_type))
         return json.loads(json.dumps(self.quote_response))
@@ -152,9 +156,14 @@ class _StubClient:
                 "1500s; refusing to wait longer")
         return self.show_reservation(reservation_id)
 
-    def activate_access(self, reservation_id, ssh_key_ids, *,
-                        access_mode="vm", machine_count=None,
-                        network_mode=None, request_id=None):
+    def activate_access(self,
+                        reservation_id,
+                        ssh_key_ids,
+                        *,
+                        access_mode="vm",
+                        machine_count=None,
+                        network_mode=None,
+                        request_id=None):
         self.calls.append(("activate_access", reservation_id,
                            tuple(ssh_key_ids), machine_count, request_id))
         if getattr(self, "activate_not_found_once", False):
@@ -179,8 +188,11 @@ def _ready_stub():
         "nodeCount": 1,
         "gpuCount": 1,
         "status": "active",
-        "nodes": [{"ip": "gpu-1.ornn.com", "name": "Node 1",
-                   "reservationId": "resv-1"}],
+        "nodes": [{
+            "ip": "gpu-1.ornn.com",
+            "name": "Node 1",
+            "reservationId": "resv-1"
+        }],
     }]
     return stub
 
@@ -391,13 +403,15 @@ class TestProvisionerLifecycle(unittest.TestCase):
         wait out the deadline on an unactivated box."""
         stub = _ready_stub()
         stub.targets = []  # live reservation, no booted node
-        stub.reservations["resv-1"] = {"reservationId": "resv-1",
-                                       "status": "active",
-                                       "reservedNodeCount": 1}
+        stub.reservations["resv-1"] = {
+            "reservationId": "resv-1",
+            "status": "active",
+            "reservedNodeCount": 1
+        }
         # The store already attributes resv-1 to this cluster (the first
         # attempt recorded it before dying between fill and activate).
         provision_utils.remember_cluster("c-on-cloud", "resv-1",
-                                        "nvidia_rtx_pro_6000", 1)
+                                         "nvidia_rtx_pro_6000", 1)
         with mock.patch.object(provision_utils,
                                "client_from_env",
                                return_value=stub):
@@ -410,8 +424,7 @@ class TestProvisionerLifecycle(unittest.TestCase):
         # machine_count comes from the reservation's reservedNodeCount.
         self.assertEqual(activates[0][3], 1)
         # And the SAME per-cluster request id rides the resume.
-        self.assertEqual(activates[0][4],
-                         "skypilot-activate-c-on-cloud")
+        self.assertEqual(activates[0][4], "skypilot-activate-c-on-cloud")
 
     def test_adoption_of_recorded_live_reservation(self):
         stub = _ready_stub()
@@ -620,36 +633,42 @@ class TestFetcherRows(unittest.TestCase):
         cross-checked — reading it as zero-capacity would let a false
         zero-stock catalog pass the check (CodeRabbit on #88)."""
         with self.assertRaises(fetch_ornn.OrnnCatalogError):
-            fetch_ornn.verify_zero_stock([], self.BOOKS,
-                                         [{"gpuSlug": "nvidia_h100_sxm"}])
+            fetch_ornn.verify_zero_stock([], self.BOOKS, [{
+                "gpuSlug": "nvidia_h100_sxm"
+            }])
         with self.assertRaises(fetch_ornn.OrnnCatalogError):
-            fetch_ornn.verify_zero_stock(
-                [], self.BOOKS,
-                [{"gpuSlug": "nvidia_h100_sxm", "gpusPerNode": "lots",
-                  "capacityNodeCount": 2}])
+            fetch_ornn.verify_zero_stock([], self.BOOKS, [{
+                "gpuSlug": "nvidia_h100_sxm",
+                "gpusPerNode": "lots",
+                "capacityNodeCount": 2
+            }])
         # Round 2: int(0.5) truncates to 0 — a fractional count must be
         # refused, not read as zero capacity (and bools are never counts).
         with self.assertRaises(fetch_ornn.OrnnCatalogError):
-            fetch_ornn.verify_zero_stock(
-                [], self.BOOKS,
-                [{"gpuSlug": "nvidia_h100_sxm", "gpusPerNode": 0.5,
-                  "capacityNodeCount": 8}])
+            fetch_ornn.verify_zero_stock([], self.BOOKS, [{
+                "gpuSlug": "nvidia_h100_sxm",
+                "gpusPerNode": 0.5,
+                "capacityNodeCount": 8
+            }])
         with self.assertRaises(fetch_ornn.OrnnCatalogError):
-            fetch_ornn.verify_zero_stock(
-                [], self.BOOKS,
-                [{"gpuSlug": "nvidia_h100_sxm", "gpusPerNode": True,
-                  "capacityNodeCount": 8}])
+            fetch_ornn.verify_zero_stock([], self.BOOKS, [{
+                "gpuSlug": "nvidia_h100_sxm",
+                "gpusPerNode": True,
+                "capacityNodeCount": 8
+            }])
         # Round 3: negative capacity is a data fault, not zero; positive
         # capacity with no gpuSlug cannot be attributed — both refuse.
         with self.assertRaises(fetch_ornn.OrnnCatalogError):
-            fetch_ornn.verify_zero_stock(
-                [], self.BOOKS,
-                [{"gpuSlug": "nvidia_h100_sxm", "gpusPerNode": -1,
-                  "capacityNodeCount": 8}])
+            fetch_ornn.verify_zero_stock([], self.BOOKS, [{
+                "gpuSlug": "nvidia_h100_sxm",
+                "gpusPerNode": -1,
+                "capacityNodeCount": 8
+            }])
         with self.assertRaises(fetch_ornn.OrnnCatalogError):
-            fetch_ornn.verify_zero_stock(
-                [], self.BOOKS,
-                [{"gpusPerNode": 4, "capacityNodeCount": 2}])
+            fetch_ornn.verify_zero_stock([], self.BOOKS, [{
+                "gpusPerNode": 4,
+                "capacityNodeCount": 2
+            }])
 
     def test_unmapped_slug_compacts_and_stays_visible(self):
         rows = list(

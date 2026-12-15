@@ -36,11 +36,11 @@ if typing.TYPE_CHECKING:
     from sky import resources as resources_lib
 
 # The credential the provisioner needs on the machine running SkyPilot.
-_CREDENTIAL_FILES = ["api_key"]
+_CREDENTIAL_FILES = ['api_key']
 
 # Prefer a CUDA image: our runtime images are CUDA-only, and an AlmaLinux/plain
 # option would boot fine and fail at CUDA import roughly 90 minutes in.
-PREFERRED_OS_SUBSTRINGS = ["cuda"]
+PREFERRED_OS_SUBSTRINGS = ['cuda']
 
 
 @registry.CLOUD_REGISTRY.register
@@ -54,7 +54,8 @@ class Spheron(clouds.Cloud):
     together.
     """
 
-    # `_REPR` IS THE CATALOG NAME, not a display string. `Cloud.validate_region_zone`
+    # `_REPR` IS THE CATALOG NAME, not a display string.
+    # `Cloud.validate_region_zone`
     # passes `clouds=cls._REPR.lower()`, which SkyPilot turns into
     # `sky.catalog.{name}_catalog`. Inheriting the ABC's placeholder gives
     # `<cloud>` and every launch dies with
@@ -63,29 +64,48 @@ class Spheron(clouds.Cloud):
     # urun-sh/skypilot#1 added `Shadeform._REPR` (see the skypilot-controller
     # Dockerfile's fork-pin comment). It hides well: `__repr__` below makes
     # repr()/str() read "Spheron" everywhere a human looks, so the only way to
-    # catch it is to assert on `_REPR` itself -- which test_repr_is_the_catalog_name does.
-    _REPR = "Spheron"
+    # catch it is to assert on `_REPR` itself -- which
+    # test_repr_is_the_catalog_name does.
+    _REPR = 'Spheron'
 
     _MAX_CLUSTER_NAME_LEN_LIMIT = 120
 
     _CLOUD_UNSUPPORTED_FEATURES = {
         clouds.CloudImplementationFeatures.STOP:
-            ("Stop is offer-dependent on Spheron (supportsPause varies per "
-             "offer) and SkyPilot declares this per cloud, not per instance "
-             "type. Declared unsupported so a stop never silently becomes a "
-             "terminate, which destroys the disk."),
-        clouds.CloudImplementationFeatures.MULTI_NODE: "Multi-node clusters are not supported on Spheron.",
-        clouds.CloudImplementationFeatures.CUSTOM_DISK_TIER: "Offers ship fixed storage; disk tier is not selectable.",
-        clouds.CloudImplementationFeatures.CUSTOM_NETWORK_TIER: "Network tier is not selectable on Spheron.",
-        clouds.CloudImplementationFeatures.STORAGE_MOUNTING: "Object storage mounting is not supported on Spheron.",
-        clouds.CloudImplementationFeatures.HOST_CONTROLLERS: "Host controllers are not supported on Spheron.",
-        clouds.CloudImplementationFeatures.HIGH_AVAILABILITY_CONTROLLERS: "High availability controllers are not supported on Spheron.",
-        clouds.CloudImplementationFeatures.CLONE_DISK_FROM_CLUSTER: "Disk cloning is not supported on Spheron.",
+            ('Stop is offer-dependent on Spheron (supportsPause varies per '
+             'offer) and SkyPilot declares this per cloud, not per instance '
+             'type. Declared unsupported so a stop never silently becomes a '
+             'terminate, which destroys the disk.'),
+        clouds.CloudImplementationFeatures.MULTI_NODE:
+            ('Multi-node clusters are not supported '
+             'on Spheron.'),
+        clouds.CloudImplementationFeatures.CUSTOM_DISK_TIER:
+            ('Offers ship fixed storage; disk tier is '
+             'not selectable.'),
+        clouds.CloudImplementationFeatures.CUSTOM_NETWORK_TIER:
+            ('Network tier is not selectable '
+             'on Spheron.'),
+        clouds.CloudImplementationFeatures.STORAGE_MOUNTING:
+            ('Object storage mounting is not supported '
+             'on Spheron.'),
+        clouds.CloudImplementationFeatures.HOST_CONTROLLERS:
+            ('Host controllers are not supported '
+             'on Spheron.'),
+        clouds.CloudImplementationFeatures.HIGH_AVAILABILITY_CONTROLLERS:
+            ('High availability controllers are not supported '
+             'on Spheron.'),
+        clouds.CloudImplementationFeatures.CLONE_DISK_FROM_CLUSTER:
+            ('Disk cloning is not supported '
+             'on Spheron.'),
         clouds.CloudImplementationFeatures.IMAGE_ID:
-            ("Images come from the offer's own os_options list; an arbitrary "
-             "image id cannot be requested."),
-        clouds.CloudImplementationFeatures.DOCKER_IMAGE: "Docker image selection is not exposed by the Spheron API.",
-        clouds.CloudImplementationFeatures.CUSTOM_MULTI_NETWORK: "Custom multi-network is not supported on Spheron.",
+            ('Images come from the offer\'s own os_options list; an arbitrary '
+             'image id cannot be requested.'),
+        clouds.CloudImplementationFeatures.DOCKER_IMAGE:
+            ('Docker image selection is not exposed '
+             'by the Spheron API.'),
+        clouds.CloudImplementationFeatures.CUSTOM_MULTI_NETWORK:
+            ('Custom multi-network is not supported '
+             'on Spheron.'),
     }
 
     PROVISIONER_VERSION = clouds.ProvisionerVersion.SKYPILOT
@@ -95,7 +115,7 @@ class Spheron(clouds.Cloud):
     @classmethod
     def _unsupported_features_for_resources(
         cls,
-        resources: "resources_lib.Resources",
+        resources: 'resources_lib.Resources',
         region: Optional[str] = None,
     ) -> Dict[clouds.CloudImplementationFeatures, str]:
         del resources, region
@@ -106,7 +126,7 @@ class Spheron(clouds.Cloud):
         return cls._MAX_CLUSTER_NAME_LEN_LIMIT
 
     def __repr__(self):
-        return "Spheron"
+        return 'Spheron'
 
     # -- catalog-backed lookups -------------------------------------------
 
@@ -118,10 +138,10 @@ class Spheron(clouds.Cloud):
         use_spot: bool,
         region: Optional[str],
         zone: Optional[str],
-        resources: Optional["resources_lib.Resources"] = None,
+        resources: Optional['resources_lib.Resources'] = None,
     ) -> List[clouds.Region]:
         del accelerators, resources
-        assert zone is None, "Spheron does not support zones."
+        assert zone is None, 'Spheron does not support zones.'
         regions = spheron_catalog.get_region_zones_for_instance_type(
             instance_type, use_spot)
         if region is not None:
@@ -233,7 +253,7 @@ class Spheron(clouds.Cloud):
         return None
 
     def get_credential_file_mounts(self) -> Dict[str, str]:
-        return {f"~/.spheron/{f}": f"~/.spheron/{f}" for f in _CREDENTIAL_FILES}
+        return {f'~/.spheron/{f}': f'~/.spheron/{f}' for f in _CREDENTIAL_FILES}
 
     @classmethod
     def _check_compute_credentials(cls) -> Tuple[bool, Optional[str]]:
@@ -249,25 +269,25 @@ class Spheron(clouds.Cloud):
 
         from sky.adaptors import spheron as api
 
-        key = os.environ.get("SPHERON_API_KEY", "").strip()
+        key = os.environ.get('SPHERON_API_KEY', '').strip()
         if not key:
-            path = os.path.expanduser("~/.spheron/api_key")
+            path = os.path.expanduser('~/.spheron/api_key')
             if os.path.exists(path):
-                with open(path, encoding="utf-8") as handle:
+                with open(path, encoding='utf-8') as handle:
                     key = handle.read().strip()
         if not key:
             return False, (
-                "SPHERON_API_KEY is not set and ~/.spheron/api_key does not exist."
-            )
+                'SPHERON_API_KEY is not set and ~/.spheron/api_key does not '
+                'exist.')
         try:
             client = api.SpheronClient(key)
             balance = client.current_team_balance()
         except api.SpheronError as exc:
             return False, str(exc)
         if balance <= 0:
-            return False, (f"Spheron credentials are valid but the team "
-                           f"balance is {balance} USD; every deploy will fail "
-                           f"until the account is funded.")
+            return False, (f'Spheron credentials are valid but the team '
+                           f'balance is {balance} USD; every deploy will fail '
+                           f'until the account is funded.')
         return True, None
 
     @classmethod
@@ -285,22 +305,22 @@ class Spheron(clouds.Cloud):
         """
         if cloud_capability == clouds.CloudCapability.COMPUTE:
             return cls._check_compute_credentials()
-        return False, (f"Spheron does not support {cloud_capability.value}.")
+        return False, (f'Spheron does not support {cloud_capability.value}.')
 
     # -- provisioning ------------------------------------------------------
 
     def make_deploy_resources_variables(
         self,
-        resources: "resources_lib.Resources",
+        resources: 'resources_lib.Resources',
         cluster_name: resources_utils.ClusterName,
         region: clouds.Region,
         zones: Optional[List[clouds.Zone]],
         num_nodes: int,
         dryrun: bool = False,
         volume_mounts: Optional[List[Any]] = None,
-    ) -> Dict[str, Optional[str]]:
+    ) -> Dict[str, Any]:
         del cluster_name, dryrun, volume_mounts, num_nodes
-        assert zones is None, "Spheron does not support zones."
+        assert zones is None, 'Spheron does not support zones.'
         resources = resources.assert_launchable()
         acc_dict = self.get_accelerators_from_instance_type(
             resources.instance_type)
@@ -308,18 +328,18 @@ class Spheron(clouds.Cloud):
             acc_dict)
         # InstanceType is "{provider}_{offerId}" -- the provisioner needs both
         # halves, because the deploy API requires them together.
-        provider, _, offer_id = (resources.instance_type or "").partition("_")
+        provider, _, offer_id = (resources.instance_type or '').partition('_')
         return {
-            "instance_type": resources.instance_type,
-            "custom_resources": custom_resources,
-            "region": region.name,
-            "use_spot": resources.use_spot,
-            "spheron_provider": provider,
-            "spheron_offer_id": offer_id,
+            'instance_type': resources.instance_type,
+            'custom_resources': custom_resources,
+            'region': region.name,
+            'use_spot': resources.use_spot,
+            'spheron_provider': provider,
+            'spheron_offer_id': offer_id,
         }
 
     def _get_feasible_launchable_resources(
-        self, resources: "resources_lib.Resources"
+        self, resources: 'resources_lib.Resources'
     ) -> resources_utils.FeasibleResources:
         if resources.instance_type is not None:
             assert resources.is_launchable(), resources
@@ -383,5 +403,5 @@ class Spheron(clouds.Cloud):
         # STATUS_VERSION is SKYPILOT, so the provisioner's query_instances is
         # the authority and this path is not used.
         raise NotImplementedError(
-            "Spheron uses StatusVersion.SKYPILOT; status comes from "
-            "sky.provision.spheron.query_instances.")
+            'Spheron uses StatusVersion.SKYPILOT; status comes from '
+            'sky.provision.spheron.query_instances.')

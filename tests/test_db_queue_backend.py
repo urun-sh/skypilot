@@ -21,8 +21,8 @@ def db_backend(monkeypatch, tmp_path):
     db_path = tmp_path / '.sky' / 'api_server' / 'requests.db'
     db_path.parent.mkdir(parents=True, exist_ok=True)
     # The constant is HOME-expanded at import time; redirect it per-test.
-    monkeypatch.setattr(base.server_constants,
-                        'API_SERVER_REQUEST_DB_PATH', str(db_path))
+    monkeypatch.setattr(base.server_constants, 'API_SERVER_REQUEST_DB_PATH',
+                        str(db_path))
     yield base.DbQueueBackend('short')
 
 

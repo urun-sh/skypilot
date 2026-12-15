@@ -41,21 +41,22 @@ if typing.TYPE_CHECKING:
     from sky import resources as resources_lib
 
 # The credential the provisioner needs on the machine running SkyPilot.
-_CREDENTIAL_FILES = ["credentials"]
+_CREDENTIAL_FILES = ['credentials']
 
 # The safe default OS: plain Ubuntu 24.04 LTS with ssh-key support (the
 # instant-deployment path). GPU tooling arrives via the bootstrap ladder,
 # exactly like the Spheron/Vast lanes — the OS image does not need to ship
 # CUDA. The `ubuntu24_ml_in_a_box` variants exist but pin their own GPU
 # toolchain, which we do not want fighting our pinned CUDA runtime.
-DEFAULT_OPERATING_SYSTEM = "ubuntu_24_04_x64_lts"
+DEFAULT_OPERATING_SYSTEM = 'ubuntu_24_04_x64_lts'
 
 
 @registry.CLOUD_REGISTRY.register
 class Latitude(clouds.Cloud):
     """Latitude.sh bare metal GPU cloud."""
 
-    # `_REPR` IS THE CATALOG NAME, not a display string. `Cloud.validate_region_zone`
+    # `_REPR` IS THE CATALOG NAME, not a display string.
+    # `Cloud.validate_region_zone`
     # passes `clouds=cls._REPR.lower()`, which SkyPilot turns into
     # `sky.catalog.{name}_catalog`. Inheriting the ABC's placeholder gives
     # `'<cloud>'` and every launch dies with
@@ -63,42 +64,42 @@ class Latitude(clouds.Cloud):
     # — the bug that killed every Shadeform launch until
     # urun-sh/skypilot#1 added `Shadeform._REPR` (see the skypilot-controller
     # Dockerfile's fork-pin comment).
-    _REPR = "Latitude"
+    _REPR = 'Latitude'
 
     _MAX_CLUSTER_NAME_LEN_LIMIT = 120
 
     _CLOUD_UNSUPPORTED_FEATURES = {
         clouds.CloudImplementationFeatures.STOP:
-            ("power_off does not stop hourly billing on Latitude.sh — only "
-             "DELETE stops the meter — so stop is refused rather than "
-             "silently keep-billing."),
+            ('power_off does not stop hourly billing on Latitude.sh — only '
+             'DELETE stops the meter — so stop is refused rather than '
+             'silently keep-billing.'),
         clouds.CloudImplementationFeatures.SPOT_INSTANCE:
-            ("Latitude.sh bills hourly, monthly or reserved-yearly; there is "
-             "no interruptible/spot tier."),
+            ('Latitude.sh bills hourly, monthly or reserved-yearly; there is '
+             'no interruptible/spot tier.'),
         clouds.CloudImplementationFeatures.MULTI_NODE:
-            ("Multi-node clusters are not supported on Latitude.sh."),
+            ('Multi-node clusters are not supported on Latitude.sh.'),
         clouds.CloudImplementationFeatures.CUSTOM_DISK_TIER:
-            ("Plans ship fixed drives; disk tier is not selectable."),
+            ('Plans ship fixed drives; disk tier is not selectable.'),
         clouds.CloudImplementationFeatures.CUSTOM_NETWORK_TIER:
-            ("Network tier is not selectable on Latitude.sh."),
+            ('Network tier is not selectable on Latitude.sh.'),
         clouds.CloudImplementationFeatures.STORAGE_MOUNTING:
-            ("Object storage mounting is not supported on Latitude.sh."),
+            ('Object storage mounting is not supported on Latitude.sh.'),
         clouds.CloudImplementationFeatures.HOST_CONTROLLERS:
-            ("Host controllers are not supported on Latitude.sh."),
+            ('Host controllers are not supported on Latitude.sh.'),
         clouds.CloudImplementationFeatures.HIGH_AVAILABILITY_CONTROLLERS:
-            ("High availability controllers are not supported on Latitude.sh."),
+            ('High availability controllers are not supported on Latitude.sh.'),
         clouds.CloudImplementationFeatures.CLONE_DISK_FROM_CLUSTER:
-            ("Disk cloning is not supported on Latitude.sh."),
+            ('Disk cloning is not supported on Latitude.sh.'),
         clouds.CloudImplementationFeatures.IMAGE_ID:
-            ("The operating system is a fixed safe default on this lane; an "
-             "arbitrary image id cannot be requested."),
+            ('The operating system is a fixed safe default on this lane; an '
+             'arbitrary image id cannot be requested.'),
         clouds.CloudImplementationFeatures.DOCKER_IMAGE:
-            ("Bare metal boots the OS directly; there is no docker image "
-             "selection on Latitude.sh."),
+            ('Bare metal boots the OS directly; there is no docker image '
+             'selection on Latitude.sh.'),
         clouds.CloudImplementationFeatures.CUSTOM_MULTI_NETWORK:
-            ("Custom multi-network is not supported on Latitude.sh."),
+            ('Custom multi-network is not supported on Latitude.sh.'),
         clouds.CloudImplementationFeatures.LOCAL_DISK:
-            ("Local disk is not selectable on Latitude.sh."),
+            ('Local disk is not selectable on Latitude.sh.'),
     }
 
     PROVISIONER_VERSION = clouds.ProvisionerVersion.SKYPILOT
@@ -108,7 +109,7 @@ class Latitude(clouds.Cloud):
     @classmethod
     def _unsupported_features_for_resources(
         cls,
-        resources: "resources_lib.Resources",
+        resources: 'resources_lib.Resources',
         region: Optional[str] = None,
     ) -> Dict[clouds.CloudImplementationFeatures, str]:
         del resources, region
@@ -119,7 +120,7 @@ class Latitude(clouds.Cloud):
         return cls._MAX_CLUSTER_NAME_LEN_LIMIT
 
     def __repr__(self):
-        return "Latitude"
+        return 'Latitude'
 
     # -- catalog-backed lookups -------------------------------------------
 
@@ -131,10 +132,10 @@ class Latitude(clouds.Cloud):
         use_spot: bool,
         region: Optional[str],
         zone: Optional[str],
-        resources: Optional["resources_lib.Resources"] = None,
+        resources: Optional['resources_lib.Resources'] = None,
     ) -> List[clouds.Region]:
         del accelerators, resources
-        assert zone is None, "Latitude does not support zones."
+        assert zone is None, 'Latitude does not support zones.'
         regions = latitude_catalog.get_region_zones_for_instance_type(
             instance_type, use_spot)
         if region is not None:
@@ -252,7 +253,7 @@ class Latitude(clouds.Cloud):
 
     def get_credential_file_mounts(self) -> Dict[str, str]:
         return {
-            f"~/.latitude/{filename}": f"~/.latitude/{filename}"
+            f'~/.latitude/{filename}': f'~/.latitude/{filename}'
             for filename in _CREDENTIAL_FILES
         }
 
@@ -262,17 +263,17 @@ class Latitude(clouds.Cloud):
         # pylint: disable=import-outside-toplevel
         from sky.adaptors import latitude as api
 
-        key = os.environ.get(api.API_KEY_ENV, "").strip()
+        key = os.environ.get(api.API_KEY_ENV, '').strip()
         if not key:
             path = os.path.expanduser(api.API_KEY_FILE)
             if os.path.exists(path):
-                with open(path, encoding="utf-8") as handle:
+                with open(path, encoding='utf-8') as handle:
                     key = handle.read().strip()
         if not key:
             return False, (
-                f"{api.API_KEY_ENV} is not set and {api.API_KEY_FILE} does "
-                "not exist. Create a key at https://www.latitude.sh/dashboard"
-                " (Settings & Billing -> API Keys).")
+                f'{api.API_KEY_ENV} is not set and {api.API_KEY_FILE} does '
+                'not exist. Create a key at https://www.latitude.sh/dashboard'
+                ' (Settings & Billing -> API Keys).')
         try:
             api.LatitudeClient(key).get_profile()
         except api.LatitudeError as exc:
@@ -293,22 +294,22 @@ class Latitude(clouds.Cloud):
         """
         if cloud_capability == clouds.CloudCapability.COMPUTE:
             return cls._check_compute_credentials()
-        return False, f"Latitude does not support {cloud_capability.value}."
+        return False, f'Latitude does not support {cloud_capability.value}.'
 
     # -- provisioning ------------------------------------------------------
 
     def make_deploy_resources_variables(
         self,
-        resources: "resources_lib.Resources",
+        resources: 'resources_lib.Resources',
         cluster_name: resources_utils.ClusterName,
         region: clouds.Region,
         zones: Optional[List[clouds.Zone]],
         num_nodes: int,
         dryrun: bool = False,
         volume_mounts: Optional[List[Any]] = None,
-    ) -> Dict[str, Optional[str]]:
+    ) -> Dict[str, Any]:
         del cluster_name, dryrun, volume_mounts, num_nodes
-        assert zones is None, "Latitude does not support zones."
+        assert zones is None, 'Latitude does not support zones.'
         resources = resources.assert_launchable()
         acc_dict = self.get_accelerators_from_instance_type(
             resources.instance_type)
@@ -317,15 +318,15 @@ class Latitude(clouds.Cloud):
         # InstanceType is the plan slug — the provisioner deploys it as-is
         # at the chosen site (region).
         return {
-            "instance_type": resources.instance_type,
-            "custom_resources": custom_resources,
-            "region": region.name,
-            "use_spot": resources.use_spot,
-            "latitude_operating_system": DEFAULT_OPERATING_SYSTEM,
+            'instance_type': resources.instance_type,
+            'custom_resources': custom_resources,
+            'region': region.name,
+            'use_spot': resources.use_spot,
+            'latitude_operating_system': DEFAULT_OPERATING_SYSTEM,
         }
 
     def _get_feasible_launchable_resources(
-        self, resources: "resources_lib.Resources"
+        self, resources: 'resources_lib.Resources'
     ) -> resources_utils.FeasibleResources:
         if resources.instance_type is not None:
             assert resources.is_launchable(), resources
@@ -390,8 +391,8 @@ class Latitude(clouds.Cloud):
         # STATUS_VERSION is SKYPILOT, so the provisioner's query_instances is
         # the authority and this path is not used.
         raise NotImplementedError(
-            "Latitude uses StatusVersion.SKYPILOT; status comes from "
-            "sky.provision.latitude.query_instances.")
+            'Latitude uses StatusVersion.SKYPILOT; status comes from '
+            'sky.provision.latitude.query_instances.')
 
     @classmethod
     def get_image_size(cls, image_id: str, region: Optional[str]) -> float:

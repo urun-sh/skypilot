@@ -34,14 +34,15 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-API_BASE = "https://app.spheron.ai"
+API_BASE = 'https://app.spheron.ai'
 
 # See module docstring: the API 403s urllib's default agent.
-USER_AGENT = "urun-skypilot-spheron/0.1 (+https://urun.sh)"
+USER_AGENT = 'urun-skypilot-spheron/0.1 (+https://urun.sh)'
 
 DEFAULT_TIMEOUT_S = 60
 
-# Documented quotas, so callers can budget rather than discover a 429 mid-provision.
+# Documented quotas, so callers can budget rather than discover a 429
+# mid-provision.
 #
 # NOTE a source conflict: the API landing page states "100 requests per 15
 # minutes, per IP", while the Spheron skill manual (section 9) splits it into
@@ -56,20 +57,20 @@ RATE_LIMIT_WINDOW_S = 15 * 60
 RATE_LIMIT_DEPLOY_CREATES = 10
 
 # Terminal and transitional deployment states.
-STATUS_RUNNING = "running"
-STATUS_STOPPED = "stopped"
-STATUS_TERMINATED = "terminated"
+STATUS_RUNNING = 'running'
+STATUS_STOPPED = 'stopped'
+STATUS_TERMINATED = 'terminated'
 # Reclaimed by the provider. On SPOT this means the capacity was interrupted --
 # it is NOT a user action and NOT a retryable failure; the instance is gone.
-STATUS_TERMINATED_PROVIDER = "terminated-provider"
+STATUS_TERMINATED_PROVIDER = 'terminated-provider'
 
-_PENDING_STATUSES = frozenset({"deploying"})
-_FAILED_STATUSES = frozenset({"failed"})
+_PENDING_STATUSES = frozenset({'deploying'})
+_FAILED_STATUSES = frozenset({'failed'})
 # Everything from which a deployment will never reach `running` again.
 _TERMINAL_STATUSES = (frozenset({STATUS_TERMINATED, STATUS_TERMINATED_PROVIDER})
                       | _FAILED_STATUSES)
 # `?status=active` covers these, per the documented filter semantics.
-ACTIVE_STATUSES = frozenset({STATUS_RUNNING, "deploying", STATUS_STOPPED})
+ACTIVE_STATUSES = frozenset({STATUS_RUNNING, 'deploying', STATUS_STOPPED})
 
 # Minimum documented poll spacing. Going faster is explicitly called out as
 # abuse in the manual ("Do not poll faster than once every 10 seconds").
@@ -120,30 +121,30 @@ class Offer:
     minimum_runtime_minutes: Optional[int]
 
     @classmethod
-    def from_payload(cls, group_gpu_type: str, raw: Dict[str, Any]) -> "Offer":
+    def from_payload(cls, group_gpu_type: str, raw: Dict[str, Any]) -> 'Offer':
         missing = [
-            k for k in ("provider", "offerId", "gpuCount", "price")
+            k for k in ('provider', 'offerId', 'gpuCount', 'price')
             if raw.get(k) is None
         ]
         if missing:
             raise SpheronError(
-                f"offer is missing required fields {missing}: {sorted(raw)}")
+                f'offer is missing required fields {missing}: {sorted(raw)}')
         return cls(
-            provider=str(raw["provider"]),
-            offer_id=str(raw["offerId"]),
+            provider=str(raw['provider']),
+            offer_id=str(raw['offerId']),
             gpu_type=group_gpu_type,
-            gpu_count=int(raw["gpuCount"]),
-            gpu_memory_gb=int(raw.get("gpu_memory") or 0),
-            vcpus=float(raw.get("vcpus") or 0),
-            memory_gb=float(raw.get("memory") or 0),
+            gpu_count=int(raw['gpuCount']),
+            gpu_memory_gb=int(raw.get('gpu_memory') or 0),
+            vcpus=float(raw.get('vcpus') or 0),
+            memory_gb=float(raw.get('memory') or 0),
             # Dollars, NOT cents. See catalog/fetch_spheron.py.
-            price_per_hour_usd=float(raw["price"]),
-            regions=list(raw.get("clusters") or []),
-            os_options=list(raw.get("os_options") or []),
-            instance_type=str(raw.get("instanceType") or "DEDICATED"),
-            supports_cloud_init=bool(raw.get("supportsCloudInit")),
-            maintenance=bool(raw.get("maintenance")),
-            minimum_runtime_minutes=raw.get("minimumRuntimeMinutes"),
+            price_per_hour_usd=float(raw['price']),
+            regions=list(raw.get('clusters') or []),
+            os_options=list(raw.get('os_options') or []),
+            instance_type=str(raw.get('instanceType') or 'DEDICATED'),
+            supports_cloud_init=bool(raw.get('supportsCloudInit')),
+            maintenance=bool(raw.get('maintenance')),
+            minimum_runtime_minutes=raw.get('minimumRuntimeMinutes'),
         )
 
     def pick_os(
@@ -159,7 +160,7 @@ class Offer:
         image would boot fine and then fail at import time ~90 minutes in.
         """
         if not self.os_options:
-            raise SpheronError(f"offer {self.offer_id!r} lists no os_options")
+            raise SpheronError(f'offer {self.offer_id!r} lists no os_options')
         for needle in prefer_substrings or []:
             for option in self.os_options:
                 if needle.lower() in option.lower():
@@ -182,8 +183,8 @@ class Offer:
         # BEFORE the paid runtime boot.
         if prefer_substrings and required:
             raise SpheronError(
-                f"offer {self.offer_id!r} has no OS matching "
-                f"{prefer_substrings}; available: {self.os_options}")
+                f'offer {self.offer_id!r} has no OS matching '
+                f'{prefer_substrings}; available: {self.os_options}')
         return self.os_options[0]
 
 
@@ -219,24 +220,24 @@ class DeploymentRequest:
         name: Optional[str] = None,
         team_id: Optional[str] = None,
         cloud_init: Optional[Dict[str, Any]] = None,
-    ) -> "DeploymentRequest":
+    ) -> 'DeploymentRequest':
         if region not in offer.regions:
             raise SpheronError(
-                f"region {region!r} is not offered by {offer.offer_id!r} "
-                f"(has {offer.regions})")
+                f'region {region!r} is not offered by {offer.offer_id!r} '
+                f'(has {offer.regions})')
         if operating_system not in offer.os_options:
             raise SpheronError(
-                f"OS {operating_system!r} is not offered by {offer.offer_id!r}")
+                f'OS {operating_system!r} is not offered by {offer.offer_id!r}')
         if (ssh_key_id is None) == (ssh_public_key is None):
             raise SpheronError(
-                "exactly one of ssh_key_id / ssh_public_key is required; "
-                "without one the instance is unreachable")
+                'exactly one of ssh_key_id / ssh_public_key is required; '
+                'without one the instance is unreachable')
         if cloud_init is not None and not offer.supports_cloud_init:
             # 56% of offers report supportsCloudInit: false. Silently dropping
             # the cloud-init would produce a VM that boots and never bootstraps.
             raise SpheronError(
-                f"offer {offer.offer_id!r} does not support cloudInit; "
-                "bootstrap must go over SSH for this offer")
+                f'offer {offer.offer_id!r} does not support cloudInit; '
+                'bootstrap must go over SSH for this offer')
         return cls(
             provider=offer.provider,
             offer_id=offer.offer_id,
@@ -254,25 +255,25 @@ class DeploymentRequest:
 
     def to_body(self) -> Dict[str, Any]:
         body: Dict[str, Any] = {
-            "provider": self.provider,
-            "offerId": self.offer_id,
-            "gpuType": self.gpu_type,
+            'provider': self.provider,
+            'offerId': self.offer_id,
+            'gpuType': self.gpu_type,
             # 0 is a real value (CPU node), so this must not be falsy-filtered.
-            "gpuCount": self.gpu_count,
-            "region": self.region,
-            "operatingSystem": self.operating_system,
-            "instanceType": self.instance_type,
+            'gpuCount': self.gpu_count,
+            'region': self.region,
+            'operatingSystem': self.operating_system,
+            'instanceType': self.instance_type,
         }
         if self.ssh_key_id is not None:
-            body["sshKeyId"] = self.ssh_key_id
+            body['sshKeyId'] = self.ssh_key_id
         if self.ssh_public_key is not None:
-            body["ssh_public_key"] = self.ssh_public_key
+            body['ssh_public_key'] = self.ssh_public_key
         if self.name is not None:
-            body["name"] = self.name
+            body['name'] = self.name
         if self.team_id is not None:
-            body["teamId"] = self.team_id
+            body['teamId'] = self.team_id
         if self.cloud_init is not None:
-            body["cloudInit"] = self.cloud_init
+            body['cloudInit'] = self.cloud_init
         return body
 
 
@@ -289,12 +290,13 @@ class SpheronClient:
     ):
         if not api_key or not api_key.strip():
             raise SpheronAuthError(
-                "Spheron API key is empty; refusing to make unauthenticated "
+                'Spheron API key is empty; refusing to make unauthenticated '
                 'calls that would look like "no capacity"')
         self._api_key = api_key.strip()
-        self._base_url = base_url.rstrip("/")
+        self._base_url = base_url.rstrip('/')
         self._timeout_s = timeout_s
-        # Injected in tests. Signature: (method, url, headers, body) -> (status, bytes)
+        # Injected in tests. Signature:
+        # (method, url, headers, body) -> (status, bytes)
         self._transport = transport
 
     # -- plumbing ---------------------------------------------------------
@@ -307,18 +309,18 @@ class SpheronClient:
         params: Optional[Dict[str, Any]] = None,
         body: Optional[Dict[str, Any]] = None,
     ) -> Any:
-        url = f"{self._base_url}{path}"
+        url = f'{self._base_url}{path}'
         if params:
-            url = f"{url}?{urllib.parse.urlencode(params)}"
+            url = f'{url}?{urllib.parse.urlencode(params)}'
         headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "User-Agent": USER_AGENT,
-            "Accept": "application/json",
+            'Authorization': f'Bearer {self._api_key}',
+            'User-Agent': USER_AGENT,
+            'Accept': 'application/json',
         }
         payload = None
         if body is not None:
-            payload = json.dumps(body).encode("utf-8")
-            headers["Content-Type"] = "application/json"
+            payload = json.dumps(body).encode('utf-8')
+            headers['Content-Type'] = 'application/json'
 
         if self._transport is not None:
             status, raw = self._transport(method, url, headers, payload)
@@ -345,63 +347,64 @@ class SpheronClient:
                 return exc.code, exc.read()
             except (TimeoutError, OSError) as read_exc:
                 raise SpheronError(
-                    f"{method} {url.split('?')[0]} failed reading the error "
-                    f"body: {read_exc}") from read_exc
+                    f'{method} {url.split("?")[0]} failed reading the error '
+                    f'body: {read_exc}') from read_exc
         except urllib.error.URLError as exc:  # pragma: no cover - network path
             raise SpheronError(
-                f"{method} {url.split('?')[0]} failed: {exc.reason}") from exc
+                f'{method} {url.split("?")[0]} failed: {exc.reason}') from exc
         except (TimeoutError, OSError) as exc:
             raise SpheronError(
-                f"{method} {url.split('?')[0]} failed: {exc}") from exc
+                f'{method} {url.split("?")[0]} failed: {exc}') from exc
 
     def _interpret(self, status: int, raw: bytes, method: str, path: str):
         # Never include the URL query or headers in an error: no key leakage.
-        where = f"{method} {path}"
+        where = f'{method} {path}'
         if status == 429:
             retry_after = None
             try:
-                retry_after = float(json.loads(raw).get("retryAfter"))
+                retry_after = float(json.loads(raw).get('retryAfter'))
             except Exception:  # pylint: disable=broad-except
                 pass
             raise SpheronRateLimited(
-                f"{where}: rate limited (RATE_LIMIT_EXCEEDED); "
-                f"retryAfter={retry_after}",
+                f'{where}: rate limited (RATE_LIMIT_EXCEEDED); '
+                f'retryAfter={retry_after}',
                 retry_after_s=retry_after,
             )
         if status in (401, 403):
             raise SpheronAuthError(
-                f"{where}: HTTP {status}. Check SPHERON_API_KEY, and note the "
-                "API rejects a default python User-Agent.")
+                f'{where}: HTTP {status}. Check SPHERON_API_KEY, and note the '
+                'API rejects a default python User-Agent.')
         if status >= 400:
-            detail = ""
+            detail = ''
             try:
                 parsed = json.loads(raw)
-                # Documented envelope: {"error": ..., "code": ..., "details": {}}
-                code = parsed.get("code")
-                message = (parsed.get("error") or parsed.get("error_message") or
-                           parsed.get("message") or "")
-                detail = f"{code}: {message}" if code else str(message)
+                # Documented envelope:
+                # {"error": ..., "code": ..., "details": {}}
+                code = parsed.get('code')
+                message = (parsed.get('error') or parsed.get('error_message') or
+                           parsed.get('message') or '')
+                detail = f'{code}: {message}' if code else str(message)
                 detail = detail[:300]
             except Exception:  # pylint: disable=broad-except
-                detail = raw[:200].decode("utf-8", "replace")
-            if "balance" in detail.lower() or "credit" in detail.lower():
-                raise SpheronInsufficientBalance(f"{where}: {detail}")
-            raise SpheronError(f"{where}: HTTP {status}: {detail}")
+                detail = raw[:200].decode('utf-8', 'replace')
+            if 'balance' in detail.lower() or 'credit' in detail.lower():
+                raise SpheronInsufficientBalance(f'{where}: {detail}')
+            raise SpheronError(f'{where}: HTTP {status}: {detail}')
         if not raw:
             return None
         try:
             return json.loads(raw)
         except json.JSONDecodeError as exc:
             raise SpheronError(
-                f"{where}: response was not JSON ({exc})") from exc
+                f'{where}: response was not JSON ({exc})') from exc
 
     # -- account ----------------------------------------------------------
 
     def list_providers(self) -> List[str]:
-        return list(self._call("GET", "/api/providers") or [])
+        return list(self._call('GET', '/api/providers') or [])
 
     def get_balance(self) -> Dict[str, Any]:
-        return self._call("GET", "/api/balance") or {}
+        return self._call('GET', '/api/balance') or {}
 
     def current_team_id(self) -> str:
         """Id of the current team.
@@ -411,12 +414,12 @@ class SpheronClient:
         Measured 2026-09-11: omitting it returns
         ``400: Team ID is required for authenticated deployments``.
         """
-        for team in self.get_balance().get("teams") or []:
-            if team.get("isCurrentTeam"):
-                team_id = team.get("teamId") or team.get("id")
+        for team in self.get_balance().get('teams') or []:
+            if team.get('isCurrentTeam'):
+                team_id = team.get('teamId') or team.get('id')
                 if team_id:
                     return str(team_id)
-        raise SpheronError("no current team found on /api/balance")
+        raise SpheronError('no current team found on /api/balance')
 
     def current_team_balance(self) -> float:
         """Balance on the current team, in USD.
@@ -425,10 +428,10 @@ class SpheronClient:
         provision attempt so the failure is reported as "unfunded" rather than
         "capacity unavailable".
         """
-        for team in self.get_balance().get("teams") or []:
-            if team.get("isCurrentTeam"):
-                return float(team.get("balance") or 0)
-        raise SpheronError("no current team found on /api/balance")
+        for team in self.get_balance().get('teams') or []:
+            if team.get('isCurrentTeam'):
+                return float(team.get('balance') or 0)
+        raise SpheronError('no current team found on /api/balance')
 
     # -- offers -----------------------------------------------------------
 
@@ -441,20 +444,20 @@ class SpheronClient:
         offers: List[Offer] = []
         page = 1
         while True:
-            payload = (self._call("GET",
-                                  "/api/gpu-offers",
+            payload = (self._call('GET',
+                                  '/api/gpu-offers',
                                   params={
-                                      "page": page,
-                                      "limit": page_limit
+                                      'page': page,
+                                      'limit': page_limit
                                   }) or {})
-            for group in payload.get("data", []):
-                gpu_type = group.get("gpuType")
+            for group in payload.get('data', []):
+                gpu_type = group.get('gpuType')
                 if not gpu_type:
                     raise SpheronError(
-                        f"gpu group without gpuType: {sorted(group)}")
-                for raw in group.get("offers", []):
+                        f'gpu group without gpuType: {sorted(group)}')
+                for raw in group.get('offers', []):
                     offers.append(Offer.from_payload(gpu_type, raw))
-            total_pages = int(payload.get("totalPages") or 1)
+            total_pages = int(payload.get('totalPages') or 1)
             if page >= total_pages:
                 return offers
             page += 1
@@ -462,17 +465,17 @@ class SpheronClient:
     # -- ssh keys ---------------------------------------------------------
 
     def list_ssh_keys(self) -> List[Dict[str, Any]]:
-        result = self._call("GET", "/api/ssh-keys")
+        result = self._call('GET', '/api/ssh-keys')
         if isinstance(result, dict):
-            return list(result.get("data") or result.get("sshKeys") or [])
+            return list(result.get('data') or result.get('sshKeys') or [])
         return list(result or [])
 
     def add_ssh_key(self, name: str, public_key: str) -> Dict[str, Any]:
-        return (self._call("POST",
-                           "/api/ssh-keys",
+        return (self._call('POST',
+                           '/api/ssh-keys',
                            body={
-                               "name": name,
-                               "publicKey": public_key
+                               'name': name,
+                               'publicKey': public_key
                            }) or {})
 
     def ensure_ssh_key(self, name: str, public_key: str) -> str:
@@ -485,17 +488,17 @@ class SpheronClient:
         wanted = public_key.strip().split()
         wanted_material = wanted[1] if len(wanted) > 1 else public_key.strip()
         for key in self.list_ssh_keys():
-            existing = str(key.get("publicKey") or "").strip().split()
-            material = existing[1] if len(existing) > 1 else ""
+            existing = str(key.get('publicKey') or '').strip().split()
+            material = existing[1] if len(existing) > 1 else ''
             if material and material == wanted_material:
-                key_id = key.get("id") or key.get("_id")
+                key_id = key.get('id') or key.get('_id')
                 if key_id:
                     return str(key_id)
         created = self.add_ssh_key(name, public_key)
-        key_id = created.get("id") or created.get("_id")
+        key_id = created.get('id') or created.get('_id')
         if not key_id:
             raise SpheronError(
-                f"POST /api/ssh-keys returned no id: {sorted(created)}")
+                f'POST /api/ssh-keys returned no id: {sorted(created)}')
         return str(key_id)
 
     # -- deployments ------------------------------------------------------
@@ -510,21 +513,21 @@ class SpheronClient:
         (CodeRabbit on #338.)
         """
         body = request.to_body()
-        if not body.get("teamId"):
-            body["teamId"] = self.current_team_id()
-        return self._call("POST", "/api/deployments", body=body) or {}
+        if not body.get('teamId'):
+            body['teamId'] = self.current_team_id()
+        return self._call('POST', '/api/deployments', body=body) or {}
 
     def list_deployments(self) -> List[Dict[str, Any]]:
-        result = self._call("GET", "/api/deployments")
+        result = self._call('GET', '/api/deployments')
         if isinstance(result, dict):
-            return list(result.get("data") or result.get("deployments") or [])
+            return list(result.get('data') or result.get('deployments') or [])
         return list(result or [])
 
     def get_deployment(self, deployment_id: str) -> Dict[str, Any]:
-        return self._call("GET", f"/api/deployments/{deployment_id}") or {}
+        return self._call('GET', f'/api/deployments/{deployment_id}') or {}
 
     def terminate_deployment(self, deployment_id: str) -> Any:
-        return self._call("DELETE", f"/api/deployments/{deployment_id}")
+        return self._call('DELETE', f'/api/deployments/{deployment_id}')
 
     def can_terminate(self, deployment_id: str) -> Dict[str, Any]:
         """Minimum-runtime check before a terminate.
@@ -535,7 +538,7 @@ class SpheronClient:
         on an early terminate.
         """
         return (self._call(
-            "GET", f"/api/deployments/{deployment_id}/can-terminate") or {})
+            'GET', f'/api/deployments/{deployment_id}/can-terminate') or {})
 
     @staticmethod
     def connection_info(deployment: Dict[str, Any]) -> Dict[str, Optional[str]]:
@@ -546,13 +549,13 @@ class SpheronClient:
         which is why the provisioner must wait for `running` before wiring up
         SSH rather than reading the create response.
         """
-        status = str(deployment.get("status") or "").lower()
+        status = str(deployment.get('status') or '').lower()
         if status != STATUS_RUNNING:
-            return {"status": status, "ip_address": None, "ssh_command": None}
+            return {'status': status, 'ip_address': None, 'ssh_command': None}
         return {
-            "status": status,
-            "ip_address": deployment.get("ipAddress"),
-            "ssh_command": deployment.get("sshCommand"),
+            'status': status,
+            'ip_address': deployment.get('ipAddress'),
+            'ssh_command': deployment.get('sshCommand'),
         }
 
     # -- polling ----------------------------------------------------------
@@ -574,28 +577,28 @@ class SpheronClient:
         """
         if poll_interval_s < MIN_POLL_INTERVAL_S:
             raise SpheronError(
-                f"poll_interval_s={poll_interval_s} is below the documented "
-                f"floor of {MIN_POLL_INTERVAL_S}s")
+                f'poll_interval_s={poll_interval_s} is below the documented '
+                f'floor of {MIN_POLL_INTERVAL_S}s')
         deadline = now() + timeout_s
         last_status = None
         while True:
             info = self.get_deployment(deployment_id)
-            status = str(info.get("status") or "").lower()
+            status = str(info.get('status') or '').lower()
             last_status = status or last_status
             if status == STATUS_RUNNING:
                 return info
             if status in _TERMINAL_STATUSES:
-                hint = ""
+                hint = ''
                 if status == STATUS_TERMINATED_PROVIDER:
                     # Spot reclamation. Retrying the same SPOT offer will
                     # likely repeat; the caller should fall back to DEDICATED.
-                    hint = (" (reclaimed by the provider -- on SPOT this means "
-                            "the capacity was interrupted)")
+                    hint = (' (reclaimed by the provider -- on SPOT this means '
+                            'the capacity was interrupted)')
                 raise SpheronError(
-                    f"deployment {deployment_id} entered terminal status "
-                    f"{status!r} while waiting for running{hint}")
+                    f'deployment {deployment_id} entered terminal status '
+                    f'{status!r} while waiting for running{hint}')
             if now() >= deadline:
                 raise SpheronError(
-                    f"deployment {deployment_id} still {last_status!r} after "
-                    f"{timeout_s:.0f}s")
+                    f'deployment {deployment_id} still {last_status!r} after '
+                    f'{timeout_s:.0f}s')
             sleep(poll_interval_s)

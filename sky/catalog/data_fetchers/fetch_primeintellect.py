@@ -184,7 +184,7 @@ def _offer_row(offer: Dict[str, Any]) -> Optional[List[Any]]:
         }],
         'TotalGpuMemoryInMiB':
             (int(vram_per_gpu * 1024) * int(gpu_count)) if vram_per_gpu else 0,
-    }).replace('"', "'")
+    }).replace('"', '\'')
     return [
         instance_type_token(provider, gpu_type, int(gpu_count)),
         accelerator,

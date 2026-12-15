@@ -32,20 +32,20 @@ from sky.adaptors import ornn as ornn_api
 # measurement bids wedged before SSH): docs say `tenant`; measure on the
 # first healthy fill and correct here (the Latitude manual said root and
 # the image answered as ubuntu).
-SSH_USER = "tenant"
+SSH_USER = 'tenant'
 
 # The label the lane's account SSH key is registered under (matched by key
 # MATERIAL, not name — spot VMs attach every active account key at launch).
-SSH_KEY_LABEL = "skypilot"
+SSH_KEY_LABEL = 'skypilot'
 
 # The single region token (a namespace column: the bid API takes no
 # region — ``gpuSlug`` + ``gpus`` only).
-REGION = "ornn"
+REGION = 'ornn'
 
 # The local attribution store: cluster_name_on_cloud -> reservation id.
 # The bid API has no name field; this file is the ONLY mapping from a
 # SkyPilot cluster to its Ornn reservation.
-CLUSTERS_FILE = "~/.sky/ornn-clusters.json"
+CLUSTERS_FILE = '~/.sky/ornn-clusters.json'
 
 # Re-exports: the instance module speaks these through `utils.` so the
 # adapter boundary stays one line.
@@ -73,8 +73,8 @@ def resolve_credentials() -> Optional[Dict[str, Any]]:
     except OrnnAuthError:
         return None
     return {
-        "client_id": credentials._client_id,  # pylint: disable=protected-access
-        "refresh_token": credentials._refresh_token,  # pylint: disable=protected-access
+        'client_id': credentials._client_id,  # pylint: disable=protected-access
+        'refresh_token': credentials._refresh_token,  # pylint: disable=protected-access
     }
 
 
@@ -91,7 +91,7 @@ def load_state() -> Dict[str, Dict[str, Any]]:
     if not path.is_file():
         return {}
     try:
-        blob = json.loads(path.read_text(encoding="utf-8"))
+        blob = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return {}
     if not isinstance(blob, dict):
@@ -99,14 +99,14 @@ def load_state() -> Dict[str, Dict[str, Any]]:
     return {
         str(name): row
         for name, row in blob.items()
-        if isinstance(row, dict) and row.get("reservation_id")
+        if isinstance(row, dict) and row.get('reservation_id')
     }
 
 
 def save_state(state: Dict[str, Dict[str, Any]]) -> None:
     path = _clusters_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    path.write_text(json.dumps(state, indent=2), encoding='utf-8')
     os.chmod(path, 0o600)
 
 
@@ -114,9 +114,9 @@ def remember_cluster(cluster_name_on_cloud: str, reservation_id: str,
                      gpu_slug: str, gpus: int) -> None:
     state = load_state()
     state[str(cluster_name_on_cloud)] = {
-        "reservation_id": str(reservation_id),
-        "gpu_slug": str(gpu_slug),
-        "gpus": int(gpus),
+        'reservation_id': str(reservation_id),
+        'gpu_slug': str(gpu_slug),
+        'gpus': int(gpus),
     }
     save_state(state)
 
@@ -133,4 +133,4 @@ def reservation_id_for(cluster_name_on_cloud: str) -> Optional[str]:
     row = load_state().get(str(cluster_name_on_cloud))
     if not row:
         return None
-    return str(row.get("reservation_id"))
+    return str(row.get('reservation_id'))

@@ -15,11 +15,11 @@ latitude_catalog); no deliberate differences in behavior — a Verda row
 is as fixed as a QuantaCloud offer row.
 """
 
+import typing
 from typing import Dict, List, Optional, Tuple, Union
 
 from sky.adaptors import common as adaptors_common
 from sky.catalog import common
-import typing
 
 if typing.TYPE_CHECKING:
     import pandas as pd

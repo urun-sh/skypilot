@@ -34,7 +34,7 @@ documented root, real ubuntu). The provision poll floor is 10s.
 from __future__ import annotations
 
 import typing
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from sky import exceptions
 from sky import sky_logging
@@ -253,7 +253,7 @@ def run_instances(
         # The vast eng-493 channel: the template carries the controller's
         # create_instance_kwargs into provider_config, and the proven
         # whole-box ceiling rides at max_hourly_cost_usd inside it.
-        ceiling_raw = ((config.provider_config or {}).get(
+        ceiling_raw: Any = ((config.provider_config or {}).get(
             'create_instance_kwargs', {}) or {}).get('max_hourly_cost_usd')
         try:
             ceiling = (None if ceiling_raw in (None,

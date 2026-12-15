@@ -41,32 +41,32 @@ import csv
 import json
 import os
 import sys
-from typing import Any, Dict, Iterable, Iterator, List, Optional
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Union
 import urllib.error
 import urllib.request
 
-API_BASE = "https://app.spheron.ai"
-OFFERS_PATH = "/api/gpu-offers"
+API_BASE = 'https://app.spheron.ai'
+OFFERS_PATH = '/api/gpu-offers'
 
 # The API returns 403 to urllib's default user-agent while accepting curl, so
 # an explicit UA is mandatory, not cosmetic (observed 2026-09-10).
-USER_AGENT = "urun-skypilot-spheron/0.1 (+https://urun.sh)"
+USER_AGENT = 'urun-skypilot-spheron/0.1 (+https://urun.sh)'
 
 PAGE_LIMIT = 50
 
 # Providers whose silicon our CUDA runtime images cannot run.
-EXCLUDED_PROVIDERS = frozenset({"spheron-am"})
+EXCLUDED_PROVIDERS = frozenset({'spheron-am'})
 
 CSV_COLUMNS = [
-    "InstanceType",
-    "AcceleratorName",
-    "AcceleratorCount",
-    "vCPUs",
-    "MemoryGiB",
-    "Price",
-    "Region",
-    "GpuInfo",
-    "SpotPrice",
+    'InstanceType',
+    'AcceleratorName',
+    'AcceleratorCount',
+    'vCPUs',
+    'MemoryGiB',
+    'Price',
+    'Region',
+    'GpuInfo',
+    'SpotPrice',
 ]
 
 
@@ -82,9 +82,9 @@ def _request(url: str, api_key: str) -> Dict[str, Any]:
     req = urllib.request.Request(
         url,
         headers={
-            "Authorization": f"Bearer {api_key}",
-            "User-Agent": USER_AGENT,
-            "Accept": "application/json",
+            'Authorization': f'Bearer {api_key}',
+            'User-Agent': USER_AGENT,
+            'Accept': 'application/json',
         },
     )
     try:
@@ -93,7 +93,7 @@ def _request(url: str, api_key: str) -> Dict[str, Any]:
     except urllib.error.HTTPError as exc:  # pragma: no cover - network path
         # Never echo the key. 429 is the documented rate limit: 100 req/15 min.
         raise SpheronCatalogError(
-            f"GET {url.split('?')[0]} failed: HTTP {exc.code}") from exc
+            f'GET {url.split("?")[0]} failed: HTTP {exc.code}') from exc
 
 
 def fetch_pages(api_key: str, limit: int = PAGE_LIMIT) -> List[Dict[str, Any]]:
@@ -101,10 +101,10 @@ def fetch_pages(api_key: str, limit: int = PAGE_LIMIT) -> List[Dict[str, Any]]:
     pages: List[Dict[str, Any]] = []
     page = 1
     while True:
-        url = f"{API_BASE}{OFFERS_PATH}?page={page}&limit={limit}"
+        url = f'{API_BASE}{OFFERS_PATH}?page={page}&limit={limit}'
         payload = _request(url, api_key)
         pages.append(payload)
-        total_pages = int(payload.get("totalPages") or 1)
+        total_pages = int(payload.get('totalPages') or 1)
         if page >= total_pages:
             return pages
         page += 1
@@ -117,11 +117,11 @@ def normalise_accelerator(gpu_type: str) -> str:
     across clouds: a trailing ``G`` means gigabytes and becomes ``GB``
     (``A100_80G`` -> ``A100-80GB``), and an embedded ``Gx`` becomes ``GBx``.
     """
-    name = gpu_type.strip().replace("_", "-")
-    if name.endswith("G"):
-        name += "B"
-    if "Gx" in name:
-        name = name.replace("Gx", "GBx")
+    name = gpu_type.strip().replace('_', '-')
+    if name.endswith('G'):
+        name += 'B'
+    if 'Gx' in name:
+        name = name.replace('Gx', 'GBx')
     return name
 
 
@@ -131,69 +131,70 @@ def strip_region_prefix(region: str) -> str:
     Only for geo lookup. The CSV keeps the verbatim string, because that is
     what POST /api/deployments requires back.
     """
-    return region.split(":", 1)[1] if ":" in region else region
+    return region.split(':', 1)[1] if ':' in region else region
 
 
 def _gpu_info(accelerator: str, count: int, vram_gb: int) -> str:
     """SkyPilot's GpuInfo blob. Single quotes, matching the other fetchers."""
     info = {
-        "Gpus": [{
-            "Name": accelerator,
-            "Manufacturer": "NVIDIA",
-            "Count": float(count),
-            "MemoryInfo": {
-                "SizeInMiB": int(vram_gb) * 1024
+        'Gpus': [{
+            'Name': accelerator,
+            'Manufacturer': 'NVIDIA',
+            'Count': float(count),
+            'MemoryInfo': {
+                'SizeInMiB': int(vram_gb) * 1024
             },
         }],
-        "TotalGpuMemoryInMiB": int(vram_gb) * 1024 * int(count),
+        'TotalGpuMemoryInMiB': int(vram_gb) * 1024 * int(count),
     }
-    return json.dumps(info).replace('"', "'")
+    return json.dumps(info).replace('"', '\'')
 
 
 def _require(offer: Dict[str, Any], key: str, offer_id: str) -> Any:
     if key not in offer or offer[key] is None:
         raise SpheronCatalogError(
-            f"offer {offer_id!r} is missing required field {key!r}")
+            f'offer {offer_id!r} is missing required field {key!r}')
     return offer[key]
 
 
 def iter_rows(pages: Iterable[Dict[str, Any]]) -> Iterator[List[Any]]:
     """Yield one CSV row per (offer, region) pair we are willing to rent."""
     for payload in pages:
-        for group in payload.get("data", []):
-            gpu_type = group.get("gpuType")
+        for group in payload.get('data', []):
+            gpu_type = group.get('gpuType')
             if not gpu_type:
                 raise SpheronCatalogError(
-                    f"gpu group without gpuType: {sorted(group)}")
+                    f'gpu group without gpuType: {sorted(group)}')
             accelerator = normalise_accelerator(gpu_type)
 
-            for offer in group.get("offers", []):
+            for offer in group.get('offers', []):
                 # Identity first: an offer without BOTH halves cannot be
                 # deployed, and a row like 'None_x' or 'sesterce_<no offerId>'
                 # would sit in the catalog looking selectable and then fail at
                 # provision time. (CodeRabbit on #338.)
-                offer_id = offer.get("offerId")
-                provider = offer.get("provider")
+                offer_id = offer.get('offerId')
+                provider = offer.get('provider')
                 if not offer_id or not provider:
                     raise SpheronCatalogError(
-                        "offer is missing deployment identity "
-                        f"(provider={provider!r}, offerId={offer_id!r}); "
-                        "it could never be provisioned")
+                        'offer is missing deployment identity '
+                        f'(provider={provider!r}, offerId={offer_id!r}); '
+                        'it could never be provisioned')
 
                 if provider in EXCLUDED_PROVIDERS:
                     continue
-                if offer.get("maintenance"):
+                if offer.get('maintenance'):
                     continue
-                gpu_count = int(_require(offer, "gpuCount", offer_id))
+                gpu_count = int(_require(offer, 'gpuCount', offer_id))
                 if gpu_count == 0:
                     continue  # CPU Node, not a GPU catalog row.
 
-                vram = int(_require(offer, "gpu_memory", offer_id))
-                vcpus = float(_require(offer, "vcpus", offer_id))
-                memory = float(_require(offer, "memory", offer_id))
+                vram = int(_require(offer, 'gpu_memory', offer_id))
+                vcpus = float(_require(offer, 'vcpus', offer_id))
+                memory = float(_require(offer, 'memory', offer_id))
                 # DOLLARS already -- see module docstring. Do not divide.
-                price = float(_require(offer, "price", offer_id))
-                spot_price = offer.get("spot_price") or ""
+                price: Union[float,
+                             str] = float(_require(offer, 'price', offer_id))
+                spot_price = offer.get('spot_price') or ''
 
                 # SkyPilot reads `Price` as the ON-DEMAND rate and `SpotPrice`
                 # as the preemptible one. A SPOT-only offer that fills both
@@ -202,18 +203,18 @@ def iter_rows(pages: Iterable[Dict[str, Any]]) -> Iterator[List[Any]]:
                 # reclaimed (`terminated-provider`) under a claim that asked
                 # for dedicated capacity. So a SPOT offer publishes ONLY a spot
                 # price. (Greptile on #338.)
-                if str(offer.get("instanceType") or "").upper() == "SPOT":
+                if str(offer.get('instanceType') or '').upper() == 'SPOT':
                     spot_price = spot_price or price
-                    price = ""
+                    price = ''
 
-                clusters = offer.get("clusters") or []
+                clusters = offer.get('clusters') or []
                 if not clusters:
                     raise SpheronCatalogError(
-                        f"offer {offer_id!r} lists no clusters/regions")
+                        f'offer {offer_id!r} lists no clusters/regions')
 
                 # InstanceType must round-trip to a deployable offer, and the
                 # deploy call needs provider + offerId together.
-                instance_type = f"{provider}_{offer_id}"
+                instance_type = f'{provider}_{offer_id}'
                 gpu_info = _gpu_info(accelerator, gpu_count, vram)
 
                 for region in clusters:
@@ -234,10 +235,10 @@ def write_csv(rows: Iterable[List[Any]], out_path: str) -> int:
     # The catalog's path getter is side-effect free (see
     # catalog.common.get_catalog_path), so the writer must create the
     # output's parent directory itself -- matching fetch_vast.py.
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)
     written = 0
-    with open(out_path, "w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle, delimiter=",", quotechar='"')
+    with open(out_path, 'w', encoding='utf-8', newline='') as handle:
+        writer = csv.writer(handle, delimiter=',', quotechar='"')
         writer.writerow(CSV_COLUMNS)
         for row in rows:
             writer.writerow(row)
@@ -247,29 +248,30 @@ def write_csv(rows: Iterable[List[Any]], out_path: str) -> int:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--api-key-env", default="SPHERON_API_KEY")
-    parser.add_argument("--output", default="spheron/vms.csv")
-    parser.add_argument("--from-fixture",
-                        help="read a recorded payload instead of the network")
+    parser.add_argument('--api-key-env', default='SPHERON_API_KEY')
+    parser.add_argument('--output', default='spheron/vms.csv')
+    parser.add_argument('--from-fixture',
+                        help='read a recorded payload instead of the network')
     args = parser.parse_args(argv)
 
     if args.from_fixture:
-        with open(args.from_fixture, encoding="utf-8") as handle:
-            pages = json.load(handle)["pages"]
+        with open(args.from_fixture, encoding='utf-8') as handle:
+            pages = json.load(handle)['pages']
     else:
-        api_key = os.environ.get(args.api_key_env, "").strip()
+        api_key = os.environ.get(args.api_key_env, '').strip()
         if not api_key:
             # Fail hard: an empty key would otherwise yield an empty catalog,
-            # which reads as "Spheron has no capacity" rather than "unconfigured".
+            # which reads as "Spheron has no capacity" rather than
+            # "unconfigured".
             raise SpheronCatalogError(
-                f"{args.api_key_env} is not set; refusing to emit an empty catalog"
-            )
+                f'{args.api_key_env} is not set; refusing to emit an empty '
+                'catalog')
         pages = fetch_pages(api_key)
 
     count = write_csv(iter_rows(pages), args.output)
-    print(f"wrote {count} rows to {args.output}")
+    print(f'wrote {count} rows to {args.output}')
     return 0
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     sys.exit(main())

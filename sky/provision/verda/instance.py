@@ -41,8 +41,8 @@ from filelock import FileLock
 
 from sky import sky_logging
 from sky.provision import common
-from sky.utils import status_lib
 from sky.provision.verda import utils
+from sky.utils import status_lib
 
 if typing.TYPE_CHECKING:
     pass

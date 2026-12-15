@@ -30,7 +30,6 @@ are destroyed with the disk — export before terminating.
 from __future__ import annotations
 
 import time
-
 import typing
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -44,22 +43,22 @@ if typing.TYPE_CHECKING:
 
 logger = sky_logging.init_logger(__name__)
 
-PROVIDER_NAME = "ornn"
+PROVIDER_NAME = 'ornn'
 
 # The literal the ray template carries until `configure_ssh_info`
 # substitutes the real key into node_config['PublicKey'] (the check in
 # run_instances refuses the literal unsubstituted — a spot VM without our
 # account key material is unreachable).
-_SSH_PUBLIC_KEY_PLACEHOLDER = "skypilot:ssh_public_key_content"
+_SSH_PUBLIC_KEY_PLACEHOLDER = 'skypilot:ssh_public_key_content'
 
 # Ornn reservation status -> SkyPilot cluster status. The status set is
 # OPEN (receipts 2026-10-08): `active` (running), `completed`/`cancelled`
 # (ended). Anything else maps to None = transitional (keep waiting);
 # the wait loop fails closed on the deadline and on ended-without-machines.
 _STATUS_MAP: Dict[str, Optional[status_lib.ClusterStatus]] = {
-    "active": status_lib.ClusterStatus.UP,
-    "completed": status_lib.ClusterStatus.STOPPED,
-    "cancelled": status_lib.ClusterStatus.STOPPED,
+    'active': status_lib.ClusterStatus.UP,
+    'completed': status_lib.ClusterStatus.STOPPED,
+    'cancelled': status_lib.ClusterStatus.STOPPED,
 }
 
 
@@ -70,7 +69,7 @@ def _client() -> utils.OrnnClient:
 def _sky_status(
         reservation: Dict[str, Any]) -> Optional[status_lib.ClusterStatus]:
     """Map one reservation's status, refusing to guess at unknown values."""
-    raw = str(reservation.get("status") or "").strip().lower()
+    raw = str(reservation.get('status') or '').strip().lower()
     return _STATUS_MAP.get(raw)
 
 
@@ -82,20 +81,21 @@ def _is_live(reservation: Dict[str, Any]) -> bool:
     live. This predicate exists so adoption/terminate read correctly and
     reconcile can never orphan a billed box.
     """
-    status = str(reservation.get("status") or "").strip().lower()
+    status = str(reservation.get('status') or '').strip().lower()
     return status not in (utils.STATUS_COMPLETED, utils.STATUS_CANCELLED)
 
 
 def _parse_instance_type(node_config: Dict[str, Any]) -> Tuple[str, int]:
     """The (gpu_slug, gpus) pair from the stable ``ornn:<slug>:<gpus>``
     token — raising loudly on garbage (never bidding with a bad slug)."""
+    # pylint: disable-next=import-outside-toplevel
     from sky.catalog.data_fetchers import fetch_ornn
 
-    token = str(node_config.get("InstanceType") or "").strip()
+    token = str(node_config.get('InstanceType') or '').strip()
     if not token:
-        raise utils.OrnnError("node_config is missing InstanceType (the stable "
-                              "'ornn:<gpu-slug>:<gpus>' token, e.g. "
-                              "ornn:nvidia_rtx_pro_6000:1)")
+        raise utils.OrnnError('node_config is missing InstanceType (the stable '
+                              '\'ornn:<gpu-slug>:<gpus>\' token, e.g. '
+                              'ornn:nvidia_rtx_pro_6000:1)')
     return fetch_ornn.parse_instance_type_token(token)
 
 
@@ -111,24 +111,22 @@ def _ensure_account_ssh_key(client: utils.OrnnClient, public_key: str) -> str:
     wanted = public_key.strip().split()
     wanted_material = wanted[1] if len(wanted) > 1 else public_key.strip()
     for key in client.list_ssh_keys():
-        material = str(key.get("public_key") or "").strip().split()
-        key_material = material[1] if len(material) > 1 else ""
+        material = str(key.get('public_key') or '').strip().split()
+        key_material = material[1] if len(material) > 1 else ''
         if key_material and key_material == wanted_material:
-            key_id = key.get("id")
+            key_id = key.get('id')
             if key_id:
                 return str(key_id)
     created = client.add_ssh_key(public_key.strip(), label=utils.SSH_KEY_LABEL)
-    key_id = created.get("id") or (created.get("ssh_key") or {}).get("id")
+    key_id = created.get('id') or (created.get('ssh_key') or {}).get('id')
     if not key_id:
-        raise utils.OrnnError("ornn_ssh_keys_add returned no key id: "
-                              f"{sorted(created)}")
+        raise utils.OrnnError('ornn_ssh_keys_add returned no key id: '
+                              f'{sorted(created)}')
     return str(key_id)
 
 
-def _activate_with_retry(client: utils.OrnnClient,
-                         reservation_id: str,
-                         key_id: str,
-                         node_count: int,
+def _activate_with_retry(client: utils.OrnnClient, reservation_id: str,
+                         key_id: str, node_count: int,
                          cluster_name_on_cloud: str) -> None:
     """Boot the reservation's VMs, retrying through the server-side
     materialization delay.
@@ -147,17 +145,17 @@ def _activate_with_retry(client: utils.OrnnClient,
                 reservation_id,
                 [key_id],
                 machine_count=node_count,
-                network_mode="public",
-                request_id=f"skypilot-activate-{cluster_name_on_cloud}",
+                network_mode='public',
+                request_id=f'skypilot-activate-{cluster_name_on_cloud}',
             )
             return
         except utils.OrnnError as exc:
-            if ("could not find" not in str(exc) or
+            if ('could not find' not in str(exc) or
                     time.monotonic() >= activate_deadline):
                 raise
             logger.info(
-                "ornn: reservation %s not materialized yet; retrying "
-                "activate", reservation_id)
+                'ornn: reservation %s not materialized yet; retrying '
+                'activate', reservation_id)
             time.sleep(5.0)
 
 
@@ -181,10 +179,10 @@ def run_instances(
     recorded = utils.reservation_id_for(cluster_name_on_cloud)
     if recorded:
         reservation = client.show_reservation(recorded)
-        status = str(reservation.get("status") or "").strip().lower()
+        status = str(reservation.get('status') or '').strip().lower()
         if _is_live(reservation):
             logger.info(
-                "ornn: adopting recorded reservation %s (%s) for cluster %s",
+                'ornn: adopting recorded reservation %s (%s) for cluster %s',
                 recorded,
                 status,
                 cluster_name_on_cloud,
@@ -199,33 +197,31 @@ def run_instances(
             # yet, idempotently by the same per-cluster request id, machine
             # count from the reservation's own reservedNodeCount.
             adopt_targets = client.list_storage_targets()
-            if (utils.OrnnClient.target_for_reservation(
-                    adopt_targets, recorded) is None):
-                public_key = (config.node_config or {}).get("PublicKey")
+            if (utils.OrnnClient.target_for_reservation(adopt_targets, recorded)
+                    is None):
+                public_key = (config.node_config or {}).get('PublicKey')
                 if isinstance(public_key, str):
                     public_key = public_key.strip()
                 if (not public_key or
                         public_key == _SSH_PUBLIC_KEY_PLACEHOLDER):
                     raise utils.OrnnError(
-                        "node_config['PublicKey'] is missing or was never "
-                        f"substituted (got {public_key!r}) — the adopted "
-                        "reservation exposes no booted node, and resuming "
-                        "its activation needs the account key")
-                adopt_key_id = _ensure_account_ssh_key(client,
-                                                       str(public_key))
+                        'node_config[\'PublicKey\'] is missing or was never '
+                        f'substituted (got {public_key!r}) — the adopted '
+                        'reservation exposes no booted node, and resuming '
+                        'its activation needs the account key')
+                adopt_key_id = _ensure_account_ssh_key(client, str(public_key))
                 adopt_node_count = int(
-                    reservation.get("reservedNodeCount") or 1)
+                    reservation.get('reservedNodeCount') or 1)
                 _activate_with_retry(client, recorded, adopt_key_id,
-                                     adopt_node_count,
-                                     cluster_name_on_cloud)
+                                     adopt_node_count, cluster_name_on_cloud)
         else:
             raise utils.OrnnError(
-                f"cluster {cluster_name_on_cloud!r} is recorded against "
-                f"reservation {recorded}, which has ENDED "
-                f"(status={status!r}, endReason="
-                f"{reservation.get('endReason')!r}); clear the stale record "
-                "before relaunching (a re-bid now would bill a box "
-                "terminate can no longer find)")
+                f'cluster {cluster_name_on_cloud!r} is recorded against '
+                f'reservation {recorded}, which has ENDED '
+                f'(status={status!r}, endReason='
+                f'{reservation.get("endReason")!r}); clear the stale record '
+                'before relaunching (a re-bid now would bill a box '
+                'terminate can no longer find)')
     else:
         # node_config['PublicKey'] is the ONE canonical source:
         # backend_utils puts Ornn on the generic `auth.configure_ssh_info`
@@ -234,15 +230,15 @@ def run_instances(
         # check is the point: the unsubstituted literal is TRUTHY, a bare
         # `if not public_key` waves garbage into the account-key register,
         # and the bid fails far from the cause.
-        public_key = (config.node_config or {}).get("PublicKey")
+        public_key = (config.node_config or {}).get('PublicKey')
         if isinstance(public_key, str):
             public_key = public_key.strip()
         if not public_key or public_key == _SSH_PUBLIC_KEY_PLACEHOLDER:
             raise utils.OrnnError(
-                "node_config['PublicKey'] is missing or was never "
-                f"substituted (got {public_key!r}); auth.configure_ssh_info "
-                "must run before provisioning — a spot bid without a real "
-                "account key is an unreachable VM")
+                'node_config[\'PublicKey\'] is missing or was never '
+                f'substituted (got {public_key!r}); auth.configure_ssh_info '
+                'must run before provisioning — a spot bid without a real '
+                'account key is an unreachable VM')
         # v2 MEASURED (2026-11-06): a filled bid does NOT auto-launch —
         # activation boots the machine and provisions exactly the
         # sshKeyIds passed THERE. The key must exist BEFORE the bid (the
@@ -258,20 +254,19 @@ def run_instances(
         # useless for an immediate launch, so the lane buys on-demand
         # and the QUOTE is the price truth at launch (catalog rows are
         # advisory admission pricing).
-        quote = client.quote_market(gpu_slug, sale_type="on-demand")
+        quote = client.quote_market(gpu_slug, sale_type='on-demand')
         quote_nodes = [
-            n for n in (quote.get("nodes") or [])
-            if isinstance(n, dict) and int(n.get("gpusPerNode") or 0) >= 1
+            n for n in (quote.get('nodes') or [])
+            if isinstance(n, dict) and int(n.get('gpusPerNode') or 0) >= 1
         ]
         if not quote_nodes:
             raise utils.OrnnCapacityRefusedError(
-                f"ornn on-demand quote for {gpu_slug} carries no node "
-                f"capacity: {sorted(quote)} — capacity refusal at the "
-                "current ask, not retried")
-        per_node = int(quote_nodes[0]["gpusPerNode"])
+                f'ornn on-demand quote for {gpu_slug} carries no node '
+                f'capacity: {sorted(quote)} — capacity refusal at the '
+                'current ask, not retried')
+        per_node = int(quote_nodes[0]['gpusPerNode'])
         node_count = -(-int(gpus) // per_node)  # ceil: whole boxes only
-        ask_per_gpu = int(
-            quote_nodes[0].get("pricePerGpuHourMicroUsd") or 0)
+        ask_per_gpu = int(quote_nodes[0].get('pricePerGpuHourMicroUsd') or 0)
 
         # MARKET order: fill-now-or-cancelled. A cancelled market bid is a
         # capacity refusal (typed, surfaced, never blind-retried); the
@@ -280,34 +275,35 @@ def run_instances(
         bid = client.place_spot_bid(
             gpu_slug,
             nodes=node_count,
-            sale_type="on-demand",
-            idempotency_key=f"skypilot-{cluster_name_on_cloud}",
+            sale_type='on-demand',
+            idempotency_key=f'skypilot-{cluster_name_on_cloud}',
             confirm=True,
         )
         # Explicitly narrowed (CodeRabbit on #90 round 1): the response
         # shape is an object under "order", falling back to the bid body
         # itself for a legacy envelope — typed so the fillIds read below
         # is a Dict[str, Any] access for mypy, never a guessing game.
-        raw_order = bid.get("order")
-        order: Dict[str, Any] = (raw_order if isinstance(raw_order, dict)
-                                 else bid)
-        order_status = str(order.get("status") or "").strip().lower()
-        if order_status == "cancelled":
+        raw_order = bid.get('order')
+        order: Dict[str,
+                    Any] = (raw_order if isinstance(raw_order, dict) else bid)
+        order_status = str(order.get('status') or '').strip().lower()
+        if order_status == 'cancelled':
             raise utils.OrnnCapacityRefusedError(
-                f"ornn market bid for {gpu_slug} x{gpus} (cluster "
-                f"{cluster_name_on_cloud!r}) was CANCELLED — capacity "
-                "refusal at the current ask, not retried (report and decide)")
+                f'ornn market bid for {gpu_slug} x{gpus} (cluster '
+                f'{cluster_name_on_cloud!r}) was CANCELLED — capacity '
+                'refusal at the current ask, not retried (report and decide)')
         fill_ids = [
-            str(f).strip() for f in (order.get("fillIds") or [])
-            if str(f or "").strip()
+            str(f).strip()
+            for f in (order.get('fillIds') or [])
+            if str(f or '').strip()
         ]
         # v2 MEASURED: the fill ID IS the reservation ID (no orderId on
         # a filled v2 bid).
-        reservation_id = fill_ids[0] if fill_ids else ""
+        reservation_id = fill_ids[0] if fill_ids else ''
         if not reservation_id:
             raise utils.OrnnError(
-                f"ornn market bid response carried no fill id: "
-                f"{sorted(order)}")
+                f'ornn market bid response carried no fill id: '
+                f'{sorted(order)}')
         created = [reservation_id]
         # The identity store is written BEFORE the readiness wait
         # (CodeRabbit on skypilot-controller#529): a reservation that
@@ -317,8 +313,8 @@ def run_instances(
         utils.remember_cluster(cluster_name_on_cloud, reservation_id, gpu_slug,
                                gpus)
         logger.info(
-            "ornn: market bid %s x%d (%d node[s] of %d GPU[s], ask "
-            "$%.2f/GPU-hr) for cluster %s filled as reservation %s",
+            'ornn: market bid %s x%d (%d node[s] of %d GPU[s], ask '
+            '$%.2f/GPU-hr) for cluster %s filled as reservation %s',
             gpu_slug,
             gpus,
             node_count,
@@ -381,9 +377,9 @@ def stop_instances(
     """
     del cluster_name_on_cloud, provider_config, worker_only
     raise NotImplementedError(
-        "stop is unsupported on Ornn: the only teardown is "
-        "ornn_spot_cancel, which ENDS the reservation and destroys the VM "
-        "and its local disk. Use terminate_instances for teardown.")
+        'stop is unsupported on Ornn: the only teardown is '
+        'ornn_spot_cancel, which ENDS the reservation and destroys the VM '
+        'and its local disk. Use terminate_instances for teardown.')
 
 
 def terminate_instances(
@@ -399,19 +395,20 @@ def terminate_instances(
     idempotent success, and the v2 "conflicting operation" refusal (an
     end already in flight) is success inside end_fill.
     """
-    del provider_config, worker_only  # single-node lane; the head is the cluster
-    if not str(cluster_name_on_cloud or "").strip():
+    # single-node lane; the head is the cluster
+    del provider_config, worker_only
+    if not str(cluster_name_on_cloud or '').strip():
         # An empty identity would look up NOTHING — but refusing loudly is
         # the contract every sibling enforces (the Latitude/Vast class:
         # never a teardown path that could sweep more than asked).
         raise utils.OrnnError(
-            "refusing to terminate with an empty cluster_name_on_cloud")
+            'refusing to terminate with an empty cluster_name_on_cloud')
     client = _client()
     reservation_id = utils.reservation_id_for(cluster_name_on_cloud)
     if not reservation_id:
         logger.info(
-            "ornn: no recorded reservation for cluster %r; nothing to "
-            "terminate (unattributed reservations are invisible by design)",
+            'ornn: no recorded reservation for cluster %r; nothing to '
+            'terminate (unattributed reservations are invisible by design)',
             cluster_name_on_cloud,
         )
         return
@@ -423,8 +420,7 @@ def terminate_instances(
         client.end_fill(reservation_id)
     except utils.OrnnNotFoundError:
         # Already ended server-side: teardown is idempotent.
-        logger.info("ornn: reservation %s already gone on end",
-                    reservation_id)
+        logger.info('ornn: reservation %s already gone on end', reservation_id)
     utils.forget_cluster(cluster_name_on_cloud)
 
 
@@ -451,10 +447,10 @@ def get_cluster_info(
     targets = client.list_storage_targets()
     target = utils.OrnnClient.target_for_reservation(targets, reservation_id)
     host, ssh_user = (utils.OrnnClient.target_node_endpoint(target)
-                      if target is not None else ("", utils.SSH_USER))
+                      if target is not None else ('', utils.SSH_USER))
     instances: Dict[str, List[common.InstanceInfo]] = {}
     node_name = str(
-        reservation.get("spotNodeId") or reservation.get("nodeId") or
+        reservation.get('spotNodeId') or reservation.get('nodeId') or
         reservation_id)
     instances[reservation_id] = [
         common.InstanceInfo(
@@ -501,13 +497,13 @@ def query_instances(
     except utils.OrnnNotFoundError:
         return result
     sky_status = _sky_status(reservation)
-    raw = str(reservation.get("status") or "").strip().lower()
+    raw = str(reservation.get('status') or '').strip().lower()
     if sky_status is None and raw not in _STATUS_MAP:
         # Unmapped status (open set): log verbatim, treat as in-flight —
         # never crash a reconcile loop over a slug the platform invented.
         logger.info(
-            "ornn reservation %s in unmapped status %r (treated as "
-            "in-flight)",
+            'ornn reservation %s in unmapped status %r (treated as '
+            'in-flight)',
             reservation_id,
             raw,
         )
@@ -525,7 +521,7 @@ def open_ports(
 ) -> None:
     """No-op: Ornn spot VMs expose their SSH endpoint directly; there is no
     port firewall in the deploy path (OpenPortsVersion.LAUNCH_ONLY)."""
-    del cluster_name_on_cloud, ports, provider_config
+    del region, cluster_name_on_cloud, ports, provider_config
 
 
 def cleanup_ports(

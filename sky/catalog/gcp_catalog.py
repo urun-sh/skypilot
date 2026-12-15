@@ -522,41 +522,12 @@ def list_accelerators(
 ) -> Dict[str, List[common.InstanceTypeInfo]]:
     """Returns all instance types in GCP offering GPUs."""
 
-    # This is a simplified version of get_instance_type_for_accelerator, as it
-    # has to be applied to all the entries in acc_host_df, and the input is more
-    # restricted.
-    def _get_host_instance_type(acc_name: str, acc_count: int, region: str,
-                                zone: str) -> Optional[str]:
-        df = _df[(_df['Region'].str.lower() == region.lower()) &
-                 (_df['AvailabilityZone'].str.lower() == zone.lower()) &
-                 (_df['InstanceType'].notna())]
-        if acc_name in _ACC_INSTANCE_TYPE_DICTS:
-            instance_types = _ACC_INSTANCE_TYPE_DICTS[acc_name][acc_count]
-            df = df[df['InstanceType'].isin(instance_types)]
-        else:
-            if acc_name not in _NUM_ACC_TO_NUM_CPU:
-                acc_name = 'DEFAULT'
-
-            cpus = _NUM_ACC_TO_NUM_CPU[acc_name][acc_count]
-            # The memory size should be at least 4x the requested number of
-            # vCPUs to be consistent with all other clouds.
-            memory = cpus * _DEFAULT_GPU_MEMORY_CPU_RATIO
-            df = df[df['InstanceType'].str.startswith(_DEFAULT_HOST_VM_FAMILY)]
-            df = df[(df['vCPUs'] >= cpus) & (df['MemoryGiB'] >= memory)]
-        df = df.dropna(subset=['Price'])
-        # Some regions may not have the host VM available, although the GPU is
-        # offered, e.g., a2-megagpu-16g in asia-northeast1.
-        if df.empty:
-            return None
-        row = df.loc[df['Price'].idxmin()]
-        return row['InstanceType']
-
     def _get_host_instance_types(acc_name: str, acc_count: int, region: str,
                                  zone: str) -> List[Optional[str]]:
         """EVERY host VM size in this zone that carries this accelerator —
         not just the cheapest one.
 
-        The single-size variant above (idxmin) collapses a bundled family to
+        A single-size variant (idxmin) collapses a bundled family to
         one box: GCP's L4:1 is offered on the whole g2-standard-{4,8,12,16,32}
         family (skypilot-controller#1048 pins l4:1 to g2-standard-8 because
         the -4's 16 GB host cannot host the node scheduler), and collapsing

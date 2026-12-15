@@ -238,6 +238,7 @@ def _product_rows(product_name: str, product: Dict[str,
     # unwrapped dict raises an UNCAUGHT KeyError there (the Prime lane's
     # live #39 defect; fetch_latitude's _gpu_info_str is the ONE canonical
     # builder so this lane cannot drift from common.py's contract).
+    # pylint: disable=protected-access
     gpu_info = fetch_latitude._gpu_info_str(accelerator, gpu_count, vram)
     for region in regions:
         yield [
@@ -320,7 +321,8 @@ def verify_zero_stock(inventory: Dict[str, Dict[str, Any]],
         _parse_product(str(name)) is not None and _capacity(product) > 0)
     if stocked:
         raise MassedCatalogError(
-            f'no rentable catalog rows will be written from {len(inventory or {})} '
+            f'no rentable catalog rows will be written from '
+            f'{len(inventory or {})} '
             f'inventory product(s), but the GPU products {stocked} report '
             'capacity_available > 0; refusing to write a zero-stock catalog '
             'from a contradictory fetch. Either a filter bug / API drift '

@@ -3875,9 +3875,7 @@ def _serve_html_with_nonce(
     # serving the retired UI until the heuristic cache expires (observed
     # repeatedly on prod-usw2 dashboards).
     return fastapi.responses.HTMLResponse(content=content,
-                                         headers={
-                                             'Cache-Control': 'no-cache'
-                                         })
+                                          headers={'Cache-Control': 'no-cache'})
 
 
 @app.get('/dashboard/{full_path:path}')
@@ -3911,8 +3909,8 @@ async def serve_dashboard(request: fastapi.Request, full_path: str):
         # Everything else (favicon, svg) revalidates like the HTML, so a
         # post-roll load can never pin an outdated icon either.
         cache_control = ('public, max-age=31536000, immutable'
-                         if safe_full_path.startswith('_next/static/')
-                         else 'no-cache')
+                         if safe_full_path.startswith('_next/static/') else
+                         'no-cache')
         return fastapi.responses.FileResponse(
             file_path, headers={'Cache-Control': cache_control})
 

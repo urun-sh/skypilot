@@ -232,7 +232,7 @@ class PrimeIntellect(clouds.Cloud):
         num_nodes: int,
         dryrun: bool = False,
         volume_mounts: Optional[List['volume_lib.VolumeMount']] = None
-    ) -> Dict[str, Optional[str]]:
+    ) -> Dict[str, Any]:
         del cluster_name, dryrun, num_nodes, volume_mounts
         assert zones is None, 'Prime Intellect does not support zones.'
 

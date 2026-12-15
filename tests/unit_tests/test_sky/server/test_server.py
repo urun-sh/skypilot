@@ -828,8 +828,7 @@ async def test_serve_dashboard_html_is_no_cache(tmp_path):
     request = mock.MagicMock(spec=fastapi.Request)
 
     with mock.patch.object(server_constants, 'DASHBOARD_DIR', str(d)):
-        response = await server.serve_dashboard(
-            request, full_path='index.html')
+        response = await server.serve_dashboard(request, full_path='index.html')
 
     assert response.status_code == 200
     assert response.headers.get('Cache-Control') == 'no-cache'
@@ -850,8 +849,8 @@ async def test_serve_dashboard_next_static_is_immutable(tmp_path):
 
     assert response.status_code == 200
     assert response.headers.get('Cache-Control') == ('public, '
-                                                      'max-age=31536000, '
-                                                      'immutable')
+                                                     'max-age=31536000, '
+                                                     'immutable')
 
 
 @pytest.mark.asyncio

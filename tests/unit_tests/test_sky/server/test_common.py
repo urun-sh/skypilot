@@ -1,7 +1,7 @@
 """Unit tests for the SkyPilot API server common module."""
+import concurrent.futures
 from http.cookiejar import Cookie
 from http.cookiejar import MozillaCookieJar
-import concurrent.futures
 import os
 import pathlib
 import sys
@@ -830,9 +830,10 @@ def test_redact_url_password_bad_port_is_returned_unchanged():
 @mock.patch('sky.server.common.is_api_server_local', return_value=True)
 @mock.patch('sky.server.common.get_server_url',
             return_value='http://127.0.0.1:1111')
-def test_slow_api_server_never_takes_creation_lock(
-        unused_mock_server_url, unused_mock_is_local, mock_make_request,
-        mock_start_server):
+def test_slow_api_server_never_takes_creation_lock(unused_mock_server_url,
+                                                   unused_mock_is_local,
+                                                   mock_make_request,
+                                                   mock_start_server):
     """An alive-but-slow server must never serialize clients on the
     server-creation lock.
 
@@ -848,8 +849,8 @@ def test_slow_api_server_never_takes_creation_lock(
     mock_make_request.side_effect = requests.exceptions.ReadTimeout()
     lock_paths = []
     fake_lock_cls = mock.MagicMock()
-    fake_lock_cls.side_effect = lambda path: (
-        lock_paths.append(path), mock.MagicMock())[1]
+    fake_lock_cls.side_effect = lambda path: (lock_paths.append(path),
+                                              mock.MagicMock())[1]
 
     common.get_api_server_status_response.cache_clear()
     try:
@@ -884,9 +885,10 @@ def test_slow_api_server_never_takes_creation_lock(
 @mock.patch('sky.server.common.is_api_server_local', return_value=True)
 @mock.patch('sky.server.common.get_server_url',
             return_value='http://127.0.0.1:1111')
-def test_refused_api_server_starts_exactly_once(
-        unused_mock_server_url, unused_mock_is_local, mock_make_request,
-        mock_start_server):
+def test_refused_api_server_starts_exactly_once(unused_mock_server_url,
+                                                unused_mock_is_local,
+                                                mock_make_request,
+                                                mock_start_server):
     """Existing behaviour: a refused connection (server not running)
     takes the creation lock and exactly one starter runs."""
     mock_make_request.side_effect = requests.exceptions.ConnectionError()
@@ -894,8 +896,7 @@ def test_refused_api_server_starts_exactly_once(
 
     common.get_api_server_status_response.cache_clear()
     try:
-        with mock.patch('sky.server.common.filelock.FileLock',
-                        fake_lock_cls):
+        with mock.patch('sky.server.common.filelock.FileLock', fake_lock_cls):
             common.check_server_healthy_or_start_fn()
 
         assert fake_lock_cls.call_count == 1

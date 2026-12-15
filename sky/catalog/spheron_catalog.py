@@ -33,20 +33,20 @@ if typing.TYPE_CHECKING:
 
     from sky.clouds import cloud
 else:
-    pd = adaptors_common.LazyImport("pandas")
+    pd = adaptors_common.LazyImport('pandas')
 
-_CATALOG_PATH = "spheron/vms.csv"
+_CATALOG_PATH = 'spheron/vms.csv'
 
 _CSV_COLUMNS = [
-    "InstanceType",
-    "AcceleratorName",
-    "AcceleratorCount",
-    "vCPUs",
-    "MemoryGiB",
-    "Price",
-    "Region",
-    "GpuInfo",
-    "SpotPrice",
+    'InstanceType',
+    'AcceleratorName',
+    'AcceleratorCount',
+    'vCPUs',
+    'MemoryGiB',
+    'Price',
+    'Region',
+    'GpuInfo',
+    'SpotPrice',
 ]
 
 # (stat stamp of the catalog CSV, materialized frame), published in ONE
@@ -54,7 +54,7 @@ _CSV_COLUMNS = [
 _cache = None
 
 
-def _load_df() -> "pd.DataFrame":
+def _load_df() -> 'pd.DataFrame':
     """Read and clean the catalog CSV. Caller applies the stat stamp."""
     try:
         df = common.read_catalog(_CATALOG_PATH)
@@ -66,20 +66,20 @@ def _load_df() -> "pd.DataFrame":
         # Greptile caught this on #338; the repo's no-silent-fallback rule
         # says the unconfigured case must be loud.
         raise RuntimeError(
-            f"Spheron catalog {_CATALOG_PATH!r} is missing. It is written "
-            "by sky.catalog.data_fetchers.fetch_spheron (needs "
-            "SPHERON_API_KEY). Refusing to report an empty catalog, which "
+            f'Spheron catalog {_CATALOG_PATH!r} is missing. It is written '
+            'by sky.catalog.data_fetchers.fetch_spheron (needs '
+            'SPHERON_API_KEY). Refusing to report an empty catalog, which '
             'would read as "no capacity" rather than "not configured".'
         ) from exc
-    df = df[df["InstanceType"].notna()]
-    if "AcceleratorName" in df.columns:
-        df = df[df["AcceleratorName"].notna()]
+    df = df[df['InstanceType'].notna()]
+    if 'AcceleratorName' in df.columns:
+        df = df[df['AcceleratorName'].notna()]
         df = df.assign(
-            AcceleratorName=df["AcceleratorName"].astype(str).str.strip())
+            AcceleratorName=df['AcceleratorName'].astype(str).str.strip())
     return df.reset_index(drop=True)
 
 
-def _get_df() -> "pd.DataFrame":
+def _get_df() -> 'pd.DataFrame':
     """Get the dataframe, re-reading when the CSV on disk changes.
 
     The catalog CSV is REWRITTEN under this process by
@@ -108,7 +108,7 @@ def _get_df() -> "pd.DataFrame":
 
 def _is_not_found_error(err: ValueError) -> bool:
     msg = str(err).lower()
-    return "not found" in msg or "not supported" in msg
+    return 'not found' in msg or 'not supported' in msg
 
 
 def _call_or_default(func, default):
@@ -127,7 +127,7 @@ def instance_type_exists(instance_type: str) -> bool:
 def validate_region_zone(
         region: Optional[str],
         zone: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
-    return common.validate_region_zone_impl("spheron", _get_df(), region, zone)
+    return common.validate_region_zone_impl('spheron', _get_df(), region, zone)
 
 
 def get_hourly_cost(
@@ -206,9 +206,9 @@ def get_instance_type_for_accelerator(
 
 
 def get_region_zones_for_instance_type(instance_type: str,
-                                       use_spot: bool) -> List["cloud.Region"]:
+                                       use_spot: bool) -> List['cloud.Region']:
     df = _get_df()
-    df_filtered = df[df["InstanceType"] == instance_type]
+    df_filtered = df[df['InstanceType'] == instance_type]
     return _call_or_default(
         lambda: common.get_region_zones(df_filtered, use_spot), [])
 
@@ -224,7 +224,7 @@ def list_accelerators(
 ) -> Dict[str, List[common.InstanceTypeInfo]]:
     del require_price  # Unused.
     return common.list_accelerators_impl(
-        "Spheron",
+        'Spheron',
         _get_df(),
         gpus_only,
         name_filter,

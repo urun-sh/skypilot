@@ -65,7 +65,7 @@ def _load_df() -> 'pd.DataFrame':
             'written by sky.catalog.data_fetchers.fetch_quantacloud '
             '(public endpoints; the controller primes it at startup). '
             'Refusing to report an empty catalog, which would read as '
-            "'no capacity' rather than 'not configured'.") from exc
+            '\'no capacity\' rather than \'not configured\'.') from exc
     df = df[df['InstanceType'].notna()]
     if 'AcceleratorName' in df.columns:
         df = df[df['AcceleratorName'].notna()]

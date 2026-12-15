@@ -568,12 +568,10 @@ class TestProvisioner(_StateIsolated):
         # StopFailoverError before the next candidate was tried. A live
         # deployment the store attributes to ANOTHER cluster is ours and
         # must never block a create.
-        stub = _StubClient(
-            deployments=[_deployment_row("dep_ours", "active")],
-            offers=[_offer()])
+        stub = _StubClient(deployments=[_deployment_row("dep_ours", "active")],
+                           offers=[_offer()])
         with open(provision._STATE_PATH, "w") as handle:
-            json.dump({"sky-qc-other": {"deployment_id": "dep_ours"}},
-                      handle)
+            json.dump({"sky-qc-other": {"deployment_id": "dep_ours"}}, handle)
         record = self._run(stub, self._config_ready())
         self.assertEqual(record.created_instance_ids, ["dep_new"])
         self.assertEqual(len(stub.created), 1)
@@ -600,9 +598,7 @@ class TestProvisioner(_StateIsolated):
 
         # ...and the recorded identity makes the teardown a real teardown,
         # not a refusal: the box is ours and gets stopped.
-        stub2 = _StubClient(deployments=[
-            _deployment_row("dep_new", "active")
-        ])
+        stub2 = _StubClient(deployments=[_deployment_row("dep_new", "active")])
         with mock.patch.object(provision.utils,
                                "client_from_env",
                                return_value=stub2):
@@ -618,8 +614,7 @@ class TestProvisioner(_StateIsolated):
             _deployment_row("dep_ours", "active"),
         ])
         with open(provision._STATE_PATH, "w") as handle:
-            json.dump({"sky-qc-other": {"deployment_id": "dep_ours"}},
-                      handle)
+            json.dump({"sky-qc-other": {"deployment_id": "dep_ours"}}, handle)
         with mock.patch.object(provision.utils,
                                "client_from_env",
                                return_value=stub):

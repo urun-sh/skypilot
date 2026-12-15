@@ -70,8 +70,7 @@ def test_sqlite_fallback_default(fresh_request_store):
     _roundtrip_sync(requests_module._DB)
 
 
-def test_postgres_selected_when_configured(
-        fresh_request_store, monkeypatch):
+def test_postgres_selected_when_configured(fresh_request_store, monkeypatch):
     """Backend selection flips to Postgres with server+URI env set."""
     monkeypatch.setenv('IS_SKYPILOT_SERVER', '1')
     monkeypatch.setenv('SKYPILOT_DB_CONNECTION_URI',
@@ -79,8 +78,7 @@ def test_postgres_selected_when_configured(
     assert db_utils.is_postgres_state_configured()
 
 
-def test_not_configured_without_server_mode(fresh_request_store,
-                                            monkeypatch):
+def test_not_configured_without_server_mode(fresh_request_store, monkeypatch):
     """The URI alone (no IS_SKYPILOT_SERVER) must not flip the backend."""
     monkeypatch.setenv('SKYPILOT_DB_CONNECTION_URI',
                        'postgresql://user:pass@localhost:5432/sky')

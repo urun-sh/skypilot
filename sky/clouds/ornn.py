@@ -33,7 +33,6 @@ in the Ornn MCP receipts (ENG-541, 2026-10-08):
 
 from __future__ import annotations
 
-import os
 import typing
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -47,63 +46,64 @@ if typing.TYPE_CHECKING:
 
 # The credential the provisioner needs on the machine running SkyPilot (the
 # dev-machine path; the controller pod materializes the env form).
-_CREDENTIAL_FILES = ["mcp-credentials"]
+_CREDENTIAL_FILES = ['mcp-credentials']
 
 # The region token is a constant: the bid API takes no region.
-REGION = "ornn"
+REGION = 'ornn'
 
 
 @registry.CLOUD_REGISTRY.register
 class Ornn(clouds.Cloud):
     """Ornn spot-market GPU cloud."""
 
-    # `_REPR` IS THE CATALOG NAME, not a display string. `Cloud.validate_region_zone`
+    # `_REPR` IS THE CATALOG NAME, not a display string.
+    # `Cloud.validate_region_zone`
     # passes `clouds=cls._REPR.lower()`, which SkyPilot turns into
     # `sky.catalog.{name}_catalog`. Inheriting the ABC's placeholder gives
     # `'<cloud>'` and every launch dies with
     #     ValueError: Cannot find module "sky.catalog.<cloud>_catalog"
     # — the bug that killed every Shadeform launch (see the skypilot-controller
     # Dockerfile's fork-pin comment).
-    _REPR = "Ornn"
+    _REPR = 'Ornn'
 
     _MAX_CLUSTER_NAME_LEN_LIMIT = 120
 
     _CLOUD_UNSUPPORTED_FEATURES = {
         clouds.CloudImplementationFeatures.STOP:
-            ("ornn_spot_cancel is the only teardown and it destroys the VM "
-             "and its local disk — a stop would silently destroy, so it is "
-             "refused rather than implemented."),
+            ('ornn_spot_cancel is the only teardown and it destroys the VM '
+             'and its local disk — a stop would silently destroy, so it is '
+             'refused rather than implemented.'),
         clouds.CloudImplementationFeatures.SPOT_INSTANCE:
-            ("Ornn spot bids are prepaid-hourly isolated VMs, not an "
-             "interruptible/preemptible tier."),
+            ('Ornn spot bids are prepaid-hourly isolated VMs, not an '
+             'interruptible/preemptible tier.'),
         clouds.CloudImplementationFeatures.MULTI_NODE:
-            ("A bid rents 1-8 GPUs on ONE node; multi-node clusters are not "
-             "supported."),
+            ('A bid rents 1-8 GPUs on ONE node; multi-node clusters are not '
+             'supported.'),
         clouds.CloudImplementationFeatures.CUSTOM_DISK_TIER:
-            ("Spot VMs ship the node's fixed drives; disk tier is not "
-             "selectable."),
+            ('Spot VMs ship the node\'s fixed drives; disk tier is not '
+             'selectable.'),
         clouds.CloudImplementationFeatures.CUSTOM_NETWORK_TIER:
-            ("Network tier is not selectable on Ornn."),
+            ('Network tier is not selectable on Ornn.'),
         clouds.CloudImplementationFeatures.STORAGE_MOUNTING:
-            ("Object storage mounting is not supported on Ornn spot VMs."),
+            ('Object storage mounting is not supported on Ornn spot VMs.'),
         clouds.CloudImplementationFeatures.HOST_CONTROLLERS:
-            ("Host controllers are not supported on Ornn."),
+            ('Host controllers are not supported on Ornn.'),
         clouds.CloudImplementationFeatures.HIGH_AVAILABILITY_CONTROLLERS:
-            ("High availability controllers are not supported on Ornn."),
+            ('High availability controllers are not supported on Ornn.'),
         clouds.CloudImplementationFeatures.CLONE_DISK_FROM_CLUSTER:
-            ("Disk cloning is not supported on Ornn (teardown destroys the "
-             "local disk)."),
+            ('Disk cloning is not supported on Ornn (teardown destroys the '
+             'local disk).'),
         clouds.CloudImplementationFeatures.IMAGE_ID:
-            ("A filled bid auto-starts from the org's first custom image (or "
-             "Ornn's default); an arbitrary image id cannot be requested on "
-             "the spot surface."),
+            ('A filled bid auto-starts from the org\'s first custom image (or '
+             'Ornn\'s default); an arbitrary image id cannot be requested on '
+             'the spot surface.'),
         clouds.CloudImplementationFeatures.DOCKER_IMAGE:
-            ("Spot VMs boot the OS image directly; there is no docker image "
-             "selection on Ornn."),
+            ('Spot VMs boot the OS image directly; there is no docker image '
+             'selection on Ornn.'),
         clouds.CloudImplementationFeatures.CUSTOM_MULTI_NETWORK:
-            ("Custom multi-network is not supported on Ornn."),
+            ('Custom multi-network is not supported on Ornn.'),
         clouds.CloudImplementationFeatures.LOCAL_DISK:
-            ("Local disk is not selectable on Ornn."),
+            ('Local disk is not selectable on Ornn.'),
     }
 
     PROVISIONER_VERSION = clouds.ProvisionerVersion.SKYPILOT
@@ -113,7 +113,7 @@ class Ornn(clouds.Cloud):
     @classmethod
     def _unsupported_features_for_resources(
         cls,
-        resources: "resources_lib.Resources",
+        resources: 'resources_lib.Resources',
         region: Optional[str] = None,
     ) -> Dict[clouds.CloudImplementationFeatures, str]:
         del resources, region
@@ -124,7 +124,7 @@ class Ornn(clouds.Cloud):
         return cls._MAX_CLUSTER_NAME_LEN_LIMIT
 
     def __repr__(self):
-        return "Ornn"
+        return 'Ornn'
 
     # -- catalog-backed lookups -------------------------------------------
 
@@ -136,10 +136,10 @@ class Ornn(clouds.Cloud):
         use_spot: bool,
         region: Optional[str],
         zone: Optional[str],
-        resources: Optional["resources_lib.Resources"] = None,
+        resources: Optional['resources_lib.Resources'] = None,
     ) -> List[clouds.Region]:
         del accelerators, resources
-        assert zone is None, "Ornn does not support zones."
+        assert zone is None, 'Ornn does not support zones.'
         regions = ornn_catalog.get_region_zones_for_instance_type(
             instance_type, use_spot)
         if region is not None:
@@ -255,7 +255,7 @@ class Ornn(clouds.Cloud):
 
     def get_credential_file_mounts(self) -> Dict[str, str]:
         return {
-            f"~/.ornn/{filename}": f"~/.ornn/{filename}"
+            f'~/.ornn/{filename}': f'~/.ornn/{filename}'
             for filename in _CREDENTIAL_FILES
         }
 
@@ -288,22 +288,22 @@ class Ornn(clouds.Cloud):
         """
         if cloud_capability == clouds.CloudCapability.COMPUTE:
             return cls._check_compute_credentials()
-        return False, f"Ornn does not support {cloud_capability.value}."
+        return False, f'Ornn does not support {cloud_capability.value}.'
 
     # -- provisioning ------------------------------------------------------
 
     def make_deploy_resources_variables(
         self,
-        resources: "resources_lib.Resources",
+        resources: 'resources_lib.Resources',
         cluster_name: resources_utils.ClusterName,
         region: clouds.Region,
         zones: Optional[List[clouds.Zone]],
         num_nodes: int,
         dryrun: bool = False,
         volume_mounts: Optional[List[Any]] = None,
-    ) -> Dict[str, Optional[str]]:
+    ) -> Dict[str, Any]:
         del cluster_name, dryrun, volume_mounts, num_nodes
-        assert zones is None, "Ornn does not support zones."
+        assert zones is None, 'Ornn does not support zones.'
         resources = resources.assert_launchable()
         acc_dict = self.get_accelerators_from_instance_type(
             resources.instance_type)
@@ -313,18 +313,18 @@ class Ornn(clouds.Cloud):
         # provisioner re-parses it (last colon) and re-resolves the live
         # book at launch — order ids are ephemeral and never catalogued.
         return {
-            "instance_type": resources.instance_type,
-            "custom_resources": custom_resources,
-            "region": region.name,
-            "use_spot": resources.use_spot,
-            "ornn_gpu_slug": ornn_catalog.gpu_slug_from_instance_type(
+            'instance_type': resources.instance_type,
+            'custom_resources': custom_resources,
+            'region': region.name,
+            'use_spot': resources.use_spot,
+            'ornn_gpu_slug': ornn_catalog.gpu_slug_from_instance_type(
                 resources.instance_type),
-            "ornn_gpus": ornn_catalog.gpu_count_from_instance_type(
+            'ornn_gpus': ornn_catalog.gpu_count_from_instance_type(
                 resources.instance_type),
         }
 
     def _get_feasible_launchable_resources(
-        self, resources: "resources_lib.Resources"
+        self, resources: 'resources_lib.Resources'
     ) -> resources_utils.FeasibleResources:
         if resources.instance_type is not None:
             assert resources.is_launchable(), resources
@@ -389,8 +389,8 @@ class Ornn(clouds.Cloud):
         # STATUS_VERSION is SKYPILOT, so the provisioner's query_instances is
         # the authority and this path is not used.
         raise NotImplementedError(
-            "Ornn uses StatusVersion.SKYPILOT; status comes from "
-            "sky.provision.ornn.query_instances.")
+            'Ornn uses StatusVersion.SKYPILOT; status comes from '
+            'sky.provision.ornn.query_instances.')
 
     @classmethod
     def get_image_size(cls, image_id: str, region: Optional[str]) -> float:

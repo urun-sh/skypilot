@@ -15,13 +15,13 @@ from sky.provision.latitude.instance import terminate_instances
 from sky.provision.latitude.instance import wait_instances
 
 __all__ = [
-    "bootstrap_instances",
-    "cleanup_ports",
-    "get_cluster_info",
-    "open_ports",
-    "query_instances",
-    "run_instances",
-    "stop_instances",
-    "terminate_instances",
-    "wait_instances",
+    'bootstrap_instances',
+    'cleanup_ports',
+    'get_cluster_info',
+    'open_ports',
+    'query_instances',
+    'run_instances',
+    'stop_instances',
+    'terminate_instances',
+    'wait_instances',
 ]

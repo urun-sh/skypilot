@@ -225,9 +225,9 @@ class IoNet(clouds.Cloud):
         zone: Optional[str] = None,
     ) -> float:
         return ionet_catalog.get_hourly_cost(instance_type,
-                                              use_spot=use_spot,
-                                              region=region,
-                                              zone=zone)
+                                             use_spot=use_spot,
+                                             region=region,
+                                             zone=zone)
 
     def accelerators_to_hourly_cost(
         self,

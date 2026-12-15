@@ -296,6 +296,7 @@ def list_instance_types_for_cpus_mem(
     SkyPilot as one any_of resources list, so a stockout on the cheapest
     family fails over to the next inside a single launch call.
     """
+    del disk_tier  # no AWS disk-tier filter in the default families
     if cpus is None and memory is None:
         cpus = f'{_DEFAULT_NUM_VCPUS}+'
     if memory is None:

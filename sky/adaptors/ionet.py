@@ -117,6 +117,7 @@ API_KEY_FILE = '~/.ionet/api_key'
 # the live ssh_access user is the source of truth, this is the bootstrap.
 SSH_USER_FALLBACK = 'root'
 
+
 class IonetError(RuntimeError):
     """Any io.net API failure. Never raised with the API key in it.
 
@@ -234,7 +235,8 @@ class IonetClient:
             # location_ids is a URL-encoded JSON array ("US" not US);
             # quote (not quote_plus) keeps the %22/%5B shape the provider
             # documented.
-            url += '?' + urllib.parse.urlencode(query, quote_via=urllib.parse.quote)
+            url += '?' + urllib.parse.urlencode(query,
+                                                quote_via=urllib.parse.quote)
         headers = {
             'User-Agent': USER_AGENT,
             'Accept': 'application/json',
@@ -375,9 +377,8 @@ class IonetClient:
             return None
         data = payload.get('data')
         if not isinstance(data, dict):
-            raise IonetError(
-                'GET /price: expected an object at .data, got '
-                f'{type(data).__name__}')
+            raise IonetError('GET /price: expected an object at .data, got '
+                             f'{type(data).__name__}')
         return data
 
     # -- deployments --------------------------------------------------------
@@ -414,8 +415,8 @@ class IonetClient:
             raise IonetError(
                 'refusing to deploy without a hardware_id (the stable '
                 'catalog deploy_id)')
-        if not ssh_keys or not any(str(v or '').strip()
-                                   for v in ssh_keys.values()):
+        if not ssh_keys or not any(
+                str(v or '').strip() for v in ssh_keys.values()):
             raise IonetError(
                 'refusing to deploy with no ssh key MATERIAL (the keys are '
                 'uploaded inline with the deploy; a box without one is '
@@ -427,7 +428,8 @@ class IonetClient:
             'gpus_per_vm': int(gpus_per_vm),
             'location_ids': [str(loc) for loc in (location_ids or [])],
             'ssh_keys': {
-                str(k): str(v) for k, v in ssh_keys.items()
+                str(k): str(v)
+                for k, v in ssh_keys.items()
                 if str(v or '').strip()
             },
             'vm_image_type': str(vm_image_type or DEFAULT_IMAGE_TYPE),
@@ -445,9 +447,8 @@ class IonetClient:
             source = payload
         deployment_id = str(source.get('id') or '').strip()
         if not deployment_id:
-            raise IonetError(
-                f'POST /deploy returned no deployment id: '
-                f'{sorted(payload)[:5]}')
+            raise IonetError(f'POST /deploy returned no deployment id: '
+                             f'{sorted(payload)[:5]}')
         return deployment_id
 
     def list_deployments(
@@ -482,9 +483,8 @@ class IonetClient:
                 query['status'] = str(status)
             payload = self._call('GET', '/deployments', query=query) or {}
             if not isinstance(payload, dict):
-                raise IonetError(
-                    'GET /deployments: expected an object, got '
-                    f'{type(payload).__name__}')
+                raise IonetError('GET /deployments: expected an object, got '
+                                 f'{type(payload).__name__}')
             data = payload.get('data')
             if not isinstance(data, dict):
                 raise IonetError(
@@ -515,8 +515,7 @@ class IonetClient:
         """GET /deployment/{id} — the deployment detail object."""
         if not str(deployment_id or '').strip():
             raise IonetError('refusing a deployment read without an id')
-        payload = self._call('GET',
-                             f'/deployment/{deployment_id}') or {}
+        payload = self._call('GET', f'/deployment/{deployment_id}') or {}
         if not isinstance(payload, dict):
             raise IonetError(
                 f'GET /deployment/{deployment_id}: expected an object, got '
@@ -546,7 +545,10 @@ class IonetClient:
         payload = self._call(
             'GET',
             f'/deployment/{deployment_id}/vms',
-            query={'page': int(page), 'page_size': int(page_size)},
+            query={
+                'page': int(page),
+                'page_size': int(page_size)
+            },
         ) or {}
         if not isinstance(payload, dict):
             raise IonetError(
@@ -573,8 +575,7 @@ class IonetClient:
         non-refundable, then pro-rated.
         """
         if not str(deployment_id or '').strip():
-            raise IonetError(
-                'refusing to destroy with an empty deployment id')
+            raise IonetError('refusing to destroy with an empty deployment id')
         try:
             self._call('DELETE', f'/deployment/{deployment_id}')
         except IonetNotFoundError:
@@ -606,8 +607,8 @@ class IonetClient:
         return str(deployment.get('status') or '').strip().lower()
 
     @staticmethod
-    def parse_ssh_access(worker: Dict[str, Any]) -> Optional[Tuple[
-            str, str, int]]:
+    def parse_ssh_access(
+            worker: Dict[str, Any]) -> Optional[Tuple[str, str, int]]:
         """The worker's (user, host, port) parsed from ``ssh_access``.
 
         ``ssh_access`` is the full command string the provider's own UI
@@ -653,8 +654,8 @@ class IonetClient:
         return (user or SSH_USER_FALLBACK, host, port)
 
     @staticmethod
-    def worker_address(worker: Dict[str, Any]) -> Optional[Tuple[
-            str, str, int]]:
+    def worker_address(
+            worker: Dict[str, Any]) -> Optional[Tuple[str, str, int]]:
         """The worker's (user, host, port): ``ssh_access`` first, then the
         ``network_services`` ``public_ip``/``public_port`` fallback.
 
@@ -720,8 +721,7 @@ class IonetClient:
             if self.deployment_status(deployment) == STATUS_RUNNING:
                 return deployment
             if now() >= deadline:
-                status = repr(
-                    self.deployment_status(deployment) or 'unknown')
+                status = repr(self.deployment_status(deployment) or 'unknown')
                 raise IonetError(
                     f'deployment {deployment_id} still {status} after '
                     f'{timeout_s:.0f}s; refusing to wait longer')

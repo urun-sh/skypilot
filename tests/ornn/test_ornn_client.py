@@ -179,34 +179,35 @@ class TestToolCalls(unittest.TestCase):
         leaves the client."""
         client, transport = _client(
             _tool_script(
-                _mcp_result({"nodes": [{"gpusPerNode": 1}]}),
-                _mcp_result({"order": {
-                    "orderId": "o1",
-                    "status": "filled",
-                    "fillIds": ["f1"]
-                }}),
+                _mcp_result({"nodes": [{
+                    "gpusPerNode": 1
+                }]}),
+                _mcp_result({
+                    "order": {
+                        "orderId": "o1",
+                        "status": "filled",
+                        "fillIds": ["f1"]
+                    }
+                }),
             ))
         client.place_spot_bid("nvidia_rtx_pro_6000",
                               nodes=1,
                               sale_type="on-demand",
                               idempotency_key="k",
                               confirm=False)
-        preview_call = json.loads(
-            transport.calls[-1]["payload"])["params"]
+        preview_call = json.loads(transport.calls[-1]["payload"])["params"]
         self.assertEqual(preview_call["name"], "market_quote")
-        self.assertEqual(
-            preview_call["arguments"], {
-                "gpuSlug": "nvidia_rtx_pro_6000",
-                "nodes": 1,
-                "saleType": "on-demand",
-            })
+        self.assertEqual(preview_call["arguments"], {
+            "gpuSlug": "nvidia_rtx_pro_6000",
+            "nodes": 1,
+            "saleType": "on-demand",
+        })
         client.place_spot_bid("nvidia_rtx_pro_6000",
                               nodes=1,
                               sale_type="on-demand",
                               idempotency_key="k",
                               confirm=True)
-        bid_call = json.loads(
-            transport.calls[-1]["payload"])["params"]
+        bid_call = json.loads(transport.calls[-1]["payload"])["params"]
         self.assertEqual(bid_call["name"], "market_bid")
         self.assertEqual(
             bid_call["arguments"], {
@@ -232,10 +233,11 @@ class TestToolCalls(unittest.TestCase):
     def test_sse_envelope_parsed(self):
         client, _ = _client(
             _tool_script(
-                _sse_mcp_result({"nodes": [{
-                    "ip": "5.78.29.40",
-                    "name": "Node 1"
-                }]})))
+                _sse_mcp_result(
+                    {"nodes": [{
+                        "ip": "5.78.29.40",
+                        "name": "Node 1"
+                    }]})))
         nodes = client.show_access("r-1")
         self.assertEqual(nodes[0]["ip"], "5.78.29.40")
 
@@ -265,9 +267,15 @@ class TestToolCalls(unittest.TestCase):
         reasons over every available listing, never a truncated page."""
         client, transport = _client(
             _tool_script(
-                _mcp_result({"listings": [{"gpuSlug": "a"}],
-                             "nextCursor": "p2"}),
-                _mcp_result({"listings": [{"gpuSlug": "b"}]}),
+                _mcp_result({
+                    "listings": [{
+                        "gpuSlug": "a"
+                    }],
+                    "nextCursor": "p2"
+                }),
+                _mcp_result({"listings": [{
+                    "gpuSlug": "b"
+                }]}),
             ))
         rows = client.list_schedules()
         self.assertEqual([r["gpuSlug"] for r in rows], ["a", "b"])
@@ -278,28 +286,46 @@ class TestToolCalls(unittest.TestCase):
     def test_v2_listings_empty_page_with_cursor_keeps_draining(self):
         # Mid-scan pages can be empty; the cursor, not the page, decides
         # whether the scan is over.
-        client, _ = _client(_tool_script(
-            _mcp_result({"listings": [], "nextCursor": "p2"}),
-            _mcp_result({"listings": [{"gpuSlug": "a"}]}),
-        ))
+        client, _ = _client(
+            _tool_script(
+                _mcp_result({
+                    "listings": [],
+                    "nextCursor": "p2"
+                }),
+                _mcp_result({"listings": [{
+                    "gpuSlug": "a"
+                }]}),
+            ))
         rows = client.list_schedules()
         self.assertEqual([r["gpuSlug"] for r in rows], ["a"])
 
     def test_v2_listings_repeated_cursor_is_a_protocol_error(self):
         # A server cursor loop is a provider fault, never a listing set.
-        client, _ = _client(_tool_script(
-            _mcp_result({"listings": [], "nextCursor": "p2"}),
-            _mcp_result({"listings": [], "nextCursor": "p2"}),
-        ))
+        client, _ = _client(
+            _tool_script(
+                _mcp_result({
+                    "listings": [],
+                    "nextCursor": "p2"
+                }),
+                _mcp_result({
+                    "listings": [],
+                    "nextCursor": "p2"
+                }),
+            ))
         with self.assertRaises(api.OrnnMcpProtocolError):
             client.list_schedules()
 
     def test_v2_listings_page_limit_is_a_protocol_error(self):
         # Draining forever with a cursor still remaining is a truncation:
         # refuse to reason from it.
-        pages = [_mcp_result({"listings": [{"gpuSlug": "x"}],
-                              "nextCursor": f"p{i}"})
-                 for i in range(api._LISTINGS_MAX_PAGES + 1)]
+        pages = [
+            _mcp_result({
+                "listings": [{
+                    "gpuSlug": "x"
+                }],
+                "nextCursor": f"p{i}"
+            }) for i in range(api._LISTINGS_MAX_PAGES + 1)
+        ]
         client, _ = _client(_tool_script(*pages))
         with self.assertRaises(api.OrnnMcpProtocolError):
             client.list_schedules()
@@ -341,9 +367,8 @@ class TestRefusals(unittest.TestCase):
 
         activates = [
             c for c in transport.calls
-            if (_jsonrpc(c) or {}).get("method") == "tools/call" and
-            (_jsonrpc(c) or {}
-            ).get("params", {}).get("name") == "access_activate"
+            if (_jsonrpc(c) or {}).get("method") == "tools/call" and (_jsonrpc(
+                c) or {}).get("params", {}).get("name") == "access_activate"
         ]
         self.assertEqual(len(activates), 1)
 
@@ -364,8 +389,7 @@ class TestRefusals(unittest.TestCase):
         # stay distinguishable verbatim.
         client, _ = self._refusal("insufficient_credits")
         with self.assertRaises(api.OrnnError) as ctx:
-            client.place_spot_bid("nvidia_rtx_pro_6000", nodes=1,
-                                 confirm=True)
+            client.place_spot_bid("nvidia_rtx_pro_6000", nodes=1, confirm=True)
         self.assertIn("insufficient_credits", str(ctx.exception))
 
     def test_jsonrpc_error_level_is_protocol_error(self):
@@ -442,8 +466,11 @@ class TestWaitUntilReady(unittest.TestCase):
         "nodeCount": 1,
         "gpuCount": 1,
         "status": "active",
-        "nodes": [{"ip": "5.78.29.40", "name": "Node 1",
-                   "reservationId": "r1"}],
+        "nodes": [{
+            "ip": "5.78.29.40",
+            "name": "Node 1",
+            "reservationId": "r1"
+        }],
     }
 
     def test_ready_when_the_node_address_surfaces(self):
@@ -452,9 +479,9 @@ class TestWaitUntilReady(unittest.TestCase):
               self._poll_pair("active", target=self._READY_TARGET)))
         client, _ = _client(script)
         target = client.wait_until_ready("r1",
-                                        timeout_s=60,
-                                        poll_interval_s=5,
-                                        sleep=lambda s: None)
+                                         timeout_s=60,
+                                         poll_interval_s=5,
+                                         sleep=lambda s: None)
         self.assertEqual(target["nodeUsername"], "ubuntu")
 
     def test_cancelled_reservation_fails_closed(self):
@@ -518,9 +545,9 @@ class TestWaitUntilReady(unittest.TestCase):
         ]))
         client, _ = _client(script)
         target = client.wait_until_ready("r1",
-                                        timeout_s=60,
-                                        poll_interval_s=5,
-                                        sleep=lambda s: None)
+                                         timeout_s=60,
+                                         poll_interval_s=5,
+                                         sleep=lambda s: None)
         self.assertEqual(target["nodeUsername"], "ubuntu")
 
     def test_other_targets_refusals_stay_fatal(self):
@@ -549,7 +576,10 @@ class TestTargetNodeEndpoint(unittest.TestCase):
     def test_ip_and_username_parsed(self):
         ip, user = api.OrnnClient.target_node_endpoint({
             "nodeUsername": "ubuntu",
-            "nodes": [{"ip": "5.78.29.40", "name": "Node 1"}],
+            "nodes": [{
+                "ip": "5.78.29.40",
+                "name": "Node 1"
+            }],
         })
         self.assertEqual(ip, "5.78.29.40")
         self.assertEqual(user, "ubuntu")
@@ -559,13 +589,17 @@ class TestTargetNodeEndpoint(unittest.TestCase):
         with self.assertRaises(api.OrnnMcpProtocolError):
             api.OrnnClient.target_node_endpoint({
                 "nodeUsername": "ubuntu",
-                "nodes": [{"name": "Node 1"}],
+                "nodes": [{
+                    "name": "Node 1"
+                }],
             })
 
     def test_userless_target_is_protocol_error(self):
         with self.assertRaises(api.OrnnMcpProtocolError):
             api.OrnnClient.target_node_endpoint({
-                "nodes": [{"ip": "5.78.29.40"}],
+                "nodes": [{
+                    "ip": "5.78.29.40"
+                }],
             })
 
 
