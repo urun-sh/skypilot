@@ -91,9 +91,38 @@ def test_unset_keeps_the_managed_skypilot_account(monkeypatch):
     assert iam_role['serviceAccounts'][0]['email'] == managed
 
 
+def test_none_attaches_no_account_without_iam_calls():
+    crm, iam = mock.MagicMock(), mock.MagicMock()
+    config = _provision_config({
+        'project_id': 'my-project',
+        'vm_service_account': 'none',
+    })
+
+    iam_role = gcp_config._configure_iam_role(config, crm, iam)
+
+    # An explicit empty list: GCE attaches no account, so the metadata server
+    # has no token. Omitting the key would attach the default compute account.
+    assert iam_role == {'serviceAccounts': []}
+    assert not crm.mock_calls and not iam.mock_calls
+
+
+def test_none_on_tpu_vm_is_refused():
+    config = _provision_config(
+        {
+            'project_id': 'my-project',
+            'vm_service_account': 'none',
+        },
+        node_config={'acceleratorType': 'v4-8'})
+
+    with pytest.raises(ValueError, match='TPU'):
+        gcp_config._configure_iam_role(config, mock.MagicMock(),
+                                       mock.MagicMock())
+
+
 @pytest.mark.parametrize('value', [
     _SA,
     '123456789-compute@developer.gserviceaccount.com',
+    'none',
 ])
 def test_schema_accepts_service_account_emails(value):
     common_utils.validate_schema({'gcp': {
@@ -101,7 +130,8 @@ def test_schema_accepts_service_account_emails(value):
     }}, schemas.get_config_schema())
 
 
-@pytest.mark.parametrize('value', ['vm-runtime', 'someone@example.com', 7])
+@pytest.mark.parametrize(
+    'value', ['vm-runtime', 'someone@example.com', 'None', 'none@', 7])
 def test_schema_rejects_non_service_account_values(value):
     with pytest.raises(Exception, match='vm_service_account'):
         common_utils.validate_schema({'gcp': {
@@ -151,3 +181,13 @@ def test_template_renders_the_configured_account(monkeypatch):
                                       'vm_service_account': _SA
                                   }})
     assert provider['vm_service_account'] == _SA
+
+
+def test_template_renders_none_as_the_string_none(monkeypatch):
+    # The provisioner compares against the string; a YAML null here would
+    # silently fall back to skypilot-v1@.
+    provider = _rendered_provider(monkeypatch,
+                                  {'gcp': {
+                                      'vm_service_account': 'none'
+                                  }})
+    assert provider['vm_service_account'] == 'none'

@@ -2008,11 +2008,14 @@ def get_config_schema():
                 # VM instead of skypilot-v1@, which SkyPilot creates and
                 # (re)grants compute.admin, storage.admin and
                 # serviceAccountUser. SkyPilot makes no IAM calls for it, so
-                # the VM holds only the roles its owner bound. Unset keeps the
-                # upstream behaviour (sky/provision/gcp/config.py).
+                # the VM holds only the roles its owner bound. `none` attaches
+                # no account at all: the metadata server then has no token to
+                # hand to code on the VM. Unset keeps the upstream behaviour
+                # (sky/provision/gcp/config.py).
                 'vm_service_account': {
                     'type': 'string',
-                    'pattern': r'^[^@\s]+@[-a-z0-9.]+\.gserviceaccount\.com$',
+                    'pattern': (r'^(none|[^@\s]+@[-a-z0-9.]+'
+                                r'\.gserviceaccount\.com)$'),
                 },
                 'vpc_name': {
                     'oneOf': [
