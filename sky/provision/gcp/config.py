@@ -345,8 +345,8 @@ def _configure_iam_role(config: common.ProvisionConfig, crm, iam) -> dict:
     """
     vm_service_account = config.provider_config.get('vm_service_account')
     if vm_service_account == VM_SERVICE_ACCOUNT_NONE:
-        if (instance_utils.get_node_type(config.node_config) ==
-                instance_utils.GCPNodeType.TPU):
+        if (instance_utils.get_node_type(
+                config.node_config) == instance_utils.GCPNodeType.TPU):
             # A TPU node with no serviceAccount field runs as the project's
             # default compute account, which is not "none".
             raise ValueError('gcp.vm_service_account: none is not supported '
