@@ -12,8 +12,10 @@ and are exercised by smoke tests instead.
 """
 import base64
 import gzip
+import os
 import re
 import socket
+import subprocess
 
 import pytest
 
@@ -83,11 +85,40 @@ class TestRayStartCommands:
         # hardcode a value).
         assert ('${SKYPILOT_RAY_NODE_IP:+'
                 '--node-ip-address=$SKYPILOT_RAY_NODE_IP}') in cmd
-        assert ('${SKYPILOT_RAY_NODE_MANAGER_PORT:+'
-                '--node-manager-port=$SKYPILOT_RAY_NODE_MANAGER_PORT}') in cmd
+        assert ('${SKYPILOT_RAY_DASHBOARD_AGENT_LISTEN_PORT:+'
+                '--dashboard-agent-listen-port=') in cmd
         assert (
             '${SKYPILOT_RAY_CLIENT_SERVER_PORT:+'
             '--ray-client-server-port=$SKYPILOT_RAY_CLIENT_SERVER_PORT}') in cmd
+
+    @pytest.mark.parametrize('env,expected', [
+        ({}, [
+            '--node-manager-port=6381', '--runtime-env-agent-port=6383',
+            '--metrics-export-port=6384'
+        ]),
+        ({
+            'SKYPILOT_RAY_NODE_MANAGER_PORT': '40001',
+            'SKYPILOT_RAY_RUNTIME_ENV_AGENT_PORT': '40002',
+            'SKYPILOT_RAY_METRICS_EXPORT_PORT': '40003',
+        }, [
+            '--node-manager-port=40001', '--runtime-env-agent-port=40002',
+            '--metrics-export-port=40003'
+        ]),
+    ])
+    def test_ray_work_ports_are_fixed_unless_probed(self, env, expected):
+        # A node firewall names Ray's ports, so a VM's raylet and runtime
+        # env agent must not pick random ports; a hostNetwork pod keeps the
+        # probed ones.
+        script = f'printf "%s\\n" {instance_setup._SHARED_RAY_PORT_FLAGS}'
+        env = dict(env, PATH=os.environ.get('PATH', '/usr/bin:/bin'))
+        proc = subprocess.run(['bash', '-c', script],
+                              env=env,
+                              check=True,
+                              capture_output=True,
+                              text=True)
+        out = proc.stdout.split()
+        for flag in expected:
+            assert flag in out
 
     def test_head_prepended_probe_is_runtime_gated(self):
         cmd = instance_setup.ray_head_start_command(custom_resource=None,
