@@ -427,23 +427,27 @@ def _ray_gpu_options(custom_resource: str) -> str:
 
 # Ray port flags shared by the head and worker start commands. The
 # ${VAR:-default} forms take the probed value when the hostNetwork probe
-# ran and the original constant otherwise; the ${VAR:+--flag=...} forms
+# ran and the fixed default otherwise; the ${VAR:+--flag=...} forms
 # vanish when unset, so non-hostNetwork bootstraps defer to Ray's own
 # defaults. Kept in one place so the head/worker flag sets can't drift.
+#
+# The raylet node manager, runtime env agent and metrics export ports are
+# fixed (6381, 6383, 6384) instead of Ray's random pick so a node firewall
+# can name every Ray port that accepts work: Ray has no auth, and a process
+# that reaches the raylet or the runtime env agent can run code as the Ray
+# user. The hostNetwork probe exports all three, so probed pods still get
+# free ports.
 _SHARED_RAY_PORT_FLAGS = (
     # Pin Ray's node IP to the address SkyPilot records (pod IP on K8s).
     # Avoids multi-NIC / hostNetwork nodes reporting a different NIC to Ray.
     '${SKYPILOT_RAY_NODE_IP:+--node-ip-address=$SKYPILOT_RAY_NODE_IP} '
     '--object-manager-port=${SKYPILOT_RAY_OBJECT_MANAGER_PORT:-8076} '
-    '${SKYPILOT_RAY_NODE_MANAGER_PORT:+'
-    '--node-manager-port=$SKYPILOT_RAY_NODE_MANAGER_PORT} '
+    '--node-manager-port=${SKYPILOT_RAY_NODE_MANAGER_PORT:-6381} '
     '${SKYPILOT_RAY_DASHBOARD_AGENT_LISTEN_PORT:+'
     '--dashboard-agent-listen-port='
     '$SKYPILOT_RAY_DASHBOARD_AGENT_LISTEN_PORT} '
-    '${SKYPILOT_RAY_RUNTIME_ENV_AGENT_PORT:+'
-    '--runtime-env-agent-port=$SKYPILOT_RAY_RUNTIME_ENV_AGENT_PORT} '
-    '${SKYPILOT_RAY_METRICS_EXPORT_PORT:+'
-    '--metrics-export-port=$SKYPILOT_RAY_METRICS_EXPORT_PORT}')
+    '--runtime-env-agent-port=${SKYPILOT_RAY_RUNTIME_ENV_AGENT_PORT:-6383} '
+    '--metrics-export-port=${SKYPILOT_RAY_METRICS_EXPORT_PORT:-6384}')
 
 # Env for every `ray start` SkyPilot issues (head and worker).
 # RAY_memory_monitor_refresh_ms=0 disables Ray's memory monitor: SkyPilot runs
