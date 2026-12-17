@@ -17,6 +17,9 @@ from sky.utils import resources_utils
 
 logger = logging.getLogger(__name__)
 
+# urun-sh fork: the gcp.vm_service_account value that attaches no account.
+VM_SERVICE_ACCOUNT_NONE = 'none'
+
 if typing.TYPE_CHECKING:
     import google.cloud
 
@@ -336,9 +339,20 @@ def _configure_iam_role(config: common.ProvisionConfig, crm, iam) -> dict:
     urun-sh fork: `gcp.vm_service_account` (provider_config
     'vm_service_account') attaches that existing account instead, with no IAM
     reads or writes: SkyPilot neither creates it nor grants it roles, so its
-    roles stay exactly what its owner bound. Unset keeps the upstream path.
+    roles stay exactly what its owner bound. `none` attaches no account, so
+    the metadata server has no token for code on the VM, and node-side
+    autostop cannot delete the VM. Unset keeps the upstream path.
     """
     vm_service_account = config.provider_config.get('vm_service_account')
+    if vm_service_account == VM_SERVICE_ACCOUNT_NONE:
+        if (instance_utils.get_node_type(config.node_config) ==
+                instance_utils.GCPNodeType.TPU):
+            # A TPU node with no serviceAccount field runs as the project's
+            # default compute account, which is not "none".
+            raise ValueError('gcp.vm_service_account: none is not supported '
+                             'for TPU VMs')
+        logger.info('_configure_iam_role: attaching no VM service account')
+        return {'serviceAccounts': []}
     if vm_service_account:
         logger.info('_configure_iam_role: using configured VM service '
                     f'account {vm_service_account}')
