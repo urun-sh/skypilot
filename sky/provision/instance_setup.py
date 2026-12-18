@@ -431,12 +431,12 @@ def _ray_gpu_options(custom_resource: str) -> str:
 # vanish when unset, so non-hostNetwork bootstraps defer to Ray's own
 # defaults. Kept in one place so the head/worker flag sets can't drift.
 #
-# The raylet node manager, runtime env agent and metrics export ports are
-# fixed (6381, 6383, 6384) instead of Ray's random pick so a node firewall
-# can name every Ray port that accepts work: Ray has no auth, and a process
-# that reaches the raylet or the runtime env agent can run code as the Ray
-# user. The hostNetwork probe exports all three, so probed pods still get
-# free ports.
+# The raylet node manager, runtime env agent, metrics export and
+# dashboard-agent gRPC ports are fixed (6381, 6383, 6384, 6386) instead of
+# Ray's random pick so a node firewall can name every Ray port: Ray has no
+# auth, and a process that reaches the raylet or the runtime env agent can
+# run code as the Ray user. The hostNetwork probe exports all of them, so
+# probed pods still get free ports.
 _SHARED_RAY_PORT_FLAGS = (
     # Pin Ray's node IP to the address SkyPilot records (pod IP on K8s).
     # Avoids multi-NIC / hostNetwork nodes reporting a different NIC to Ray.
@@ -446,6 +446,8 @@ _SHARED_RAY_PORT_FLAGS = (
     '${SKYPILOT_RAY_DASHBOARD_AGENT_LISTEN_PORT:+'
     '--dashboard-agent-listen-port='
     '$SKYPILOT_RAY_DASHBOARD_AGENT_LISTEN_PORT} '
+    '--dashboard-agent-grpc-port='
+    '${SKYPILOT_RAY_DASHBOARD_AGENT_GRPC_PORT:-6386} '
     '--runtime-env-agent-port=${SKYPILOT_RAY_RUNTIME_ENV_AGENT_PORT:-6383} '
     '--metrics-export-port=${SKYPILOT_RAY_METRICS_EXPORT_PORT:-6384}')
 
@@ -471,6 +473,9 @@ def ray_head_start_command(custom_resource: Optional[str],
         f'--port=${{SKYPILOT_RAY_PORT:-{constants.SKY_REMOTE_RAY_PORT}}} '
         f'--dashboard-port=${{SKYPILOT_RAY_DASHBOARD_PORT:-'
         f'{constants.SKY_REMOTE_RAY_DASHBOARD_PORT}}} '
+        # Head-only: the dashboard head's gRPC port, fixed like the shared
+        # ports above (Ray picks it at random otherwise).
+        '--dashboard-grpc-port=${SKYPILOT_RAY_DASHBOARD_GRPC_PORT:-6385} '
         f'--min-worker-port 11002 '
         f'{_SHARED_RAY_PORT_FLAGS} '
         # Head-only: workers don't run the Ray Client server.

@@ -40,6 +40,8 @@ _ENV_VAR_FOR_PORT: Dict[str, str] = {
     'dashboard_agent_listen': 'SKYPILOT_RAY_DASHBOARD_AGENT_LISTEN_PORT',
     'runtime_env_agent': 'SKYPILOT_RAY_RUNTIME_ENV_AGENT_PORT',
     'metrics_export': 'SKYPILOT_RAY_METRICS_EXPORT_PORT',
+    'dashboard_grpc': 'SKYPILOT_RAY_DASHBOARD_GRPC_PORT',
+    'dashboard_agent_grpc': 'SKYPILOT_RAY_DASHBOARD_AGENT_GRPC_PORT',
     # Pod sshd port. host:22 is owned by the K8s node's own sshd under
     # hostNetwork, so the pod must bind sshd to a probed port instead.
     'sshd': 'SKYPILOT_SSHD_PORT',
@@ -54,6 +56,7 @@ _WORKER_PORT_NAMES: List[str] = [
     'dashboard_agent_listen',
     'runtime_env_agent',
     'metrics_export',
+    'dashboard_agent_grpc',
     'sshd',
 ]
 
