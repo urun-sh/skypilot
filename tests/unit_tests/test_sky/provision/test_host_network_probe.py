@@ -120,6 +120,51 @@ class TestRayStartCommands:
         for flag in expected:
             assert flag in out
 
+    @pytest.mark.parametrize('env,head,agent', [
+        ({}, '6385', '6386'),
+        ({
+            'SKYPILOT_RAY_DASHBOARD_GRPC_PORT': '40004',
+            'SKYPILOT_RAY_DASHBOARD_AGENT_GRPC_PORT': '40005',
+        }, '40004', '40005'),
+    ])
+    def test_dashboard_grpc_ports_are_fixed_unless_probed(
+            self, env, head, agent):
+        # Ray picks the dashboard-head and dashboard-agent gRPC ports at
+        # random unless told, so a node firewall could not name them: a VM
+        # gets 6385 (head only) and 6386 (every node); a hostNetwork pod
+        # keeps the probed ones.
+        env = dict(env, PATH=os.environ.get('PATH', '/usr/bin:/bin'))
+
+        def expand(cmd):
+            flags = re.findall(r'--dashboard(?:-agent)?-grpc-port=\S+', cmd)
+            script = 'printf "%s\\n" ' + ' '.join(flags)
+            proc = subprocess.run(['bash', '-c', script],
+                                  env=env,
+                                  check=True,
+                                  capture_output=True,
+                                  text=True)
+            return proc.stdout.split()
+
+        head_cmd = instance_setup.ray_head_start_command(
+            custom_resource=None, custom_ray_options=None)
+        worker_cmd = instance_setup.ray_worker_start_command(
+            custom_resource=None, custom_ray_options=None, no_restart=False)
+        assert expand(head_cmd) == [
+            f'--dashboard-grpc-port={head}',
+            f'--dashboard-agent-grpc-port={agent}'
+        ]
+        assert expand(worker_cmd) == [f'--dashboard-agent-grpc-port={agent}']
+
+    def test_probe_covers_dashboard_grpc_ports(self):
+        # A probed hostNetwork pod must export both, or two pods on one host
+        # would collide on the fixed VM defaults.
+        names = host_network_probe._ENV_VAR_FOR_PORT
+        assert names.get('dashboard_grpc') == 'SKYPILOT_RAY_DASHBOARD_GRPC_PORT'
+        assert (names.get('dashboard_agent_grpc') ==
+                'SKYPILOT_RAY_DASHBOARD_AGENT_GRPC_PORT')
+        assert 'dashboard_grpc' not in host_network_probe._WORKER_PORT_NAMES
+        assert 'dashboard_agent_grpc' in host_network_probe._WORKER_PORT_NAMES
+
     def test_head_prepended_probe_is_runtime_gated(self):
         cmd = instance_setup.ray_head_start_command(custom_resource=None,
                                                     custom_ray_options=None)
