@@ -129,6 +129,13 @@ BASH_SCRIPT_START = textwrap.dedent("""#!/bin/bash
 set -e
 set -x
 """)
+# Prepended to a launch's `gcp: custom_user_data` before it is appended to the
+# startup script. BASH_SCRIPT_START traces (`set -x`) the built-in pieces, and
+# custom_user_data runs in the SAME shell, so without this every line it
+# exports or expands -- including credentials -- is written to the VM's
+# startup-script journal in plaintext. A custom script that wants a trace
+# can turn it on for itself.
+CUSTOM_USER_DATA_XTRACE_OFF = 'set +x\n'
 DISK_MOUNT_USER_DATA_TEMPLATE = textwrap.dedent("""
     # Define arrays for devices and mount points
     declare -A device_mounts=(

@@ -117,3 +117,33 @@ def test_custom_user_data_passes_the_config_schema():
     gcp_props = schema_lib.get_config_schema(
     )['properties']['gcp']['properties']
     assert gcp_props['custom_user_data'] == {'type': 'string'}
+
+
+def test_custom_user_data_never_runs_under_xtrace(tmp_path):
+    """BASH_SCRIPT_START traces the built-in startup pieces (`set -x`), and
+    custom_user_data is appended to the SAME shell. A secret exported or
+    expanded by a custom script (live: R2 keys in the nydus mount script)
+    was therefore echoed into the VM's startup-script journal. The rendered
+    script must switch the trace off before custom_user_data begins."""
+    import subprocess
+
+    fake_secret = 'AKIAFAKEXTRACEVALUE'
+    resources = sky.Resources(cloud=gcp_lib.GCP(),
+                              instance_type='n2-standard-8',
+                              region='us-west1')
+    resources._cluster_config_overrides = {
+        'gcp': {
+            'custom_user_data': f'export FAKE_SECRET_AK={fake_secret}\n'
+                                'echo custom-ran'
+        }
+    }
+    user_data = _make_vars(resources)['user_data']
+    script = tmp_path / 'startup.sh'
+    script.write_text(user_data)
+    proc = subprocess.run(['bash', str(script)],
+                          capture_output=True,
+                          text=True,
+                          timeout=30)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    assert 'custom-ran' in proc.stdout
+    assert fake_secret not in proc.stdout + proc.stderr
