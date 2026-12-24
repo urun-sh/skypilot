@@ -689,9 +689,10 @@ def query_instances(
     cluster_name_on_cloud: str,
     provider_config: Optional[Dict[str, Any]] = None,
     non_terminated_only: bool = True,
+    retry_if_missing: bool = False,
 ) -> Dict[str, Tuple[Optional['status_lib.ClusterStatus'], Optional[str]]]:
     """Query instances status for Seeweb cluster."""
-    del cluster_name  # unused
+    del retry_if_missing, cluster_name  # unused
     # Use the provided provider_config or default to empty dict
     if provider_config is None:
         provider_config = {}

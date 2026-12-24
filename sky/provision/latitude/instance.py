@@ -322,8 +322,9 @@ def query_instances(
     cluster_name_on_cloud: str,
     provider_config: Optional[Dict[str, Any]] = None,
     non_terminated_only: bool = True,
+    retry_if_missing: bool = False,
 ) -> Dict[str, Tuple[Optional[status_lib.ClusterStatus], Optional[str]]]:
-    del cluster_name, provider_config, non_terminated_only
+    del retry_if_missing, cluster_name, provider_config, non_terminated_only
     client = _client()
     result: Dict[str, Tuple[Optional[status_lib.ClusterStatus],
                             Optional[str]]] = {}
