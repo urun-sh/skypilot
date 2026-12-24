@@ -216,7 +216,10 @@ cloud_dependencies: Dict[str, List[str]] = {
     ],
     'ibm': [
         'ibm-cloud-sdk-core',
-        'ibm-vpc',
+        # Without a floor the resolver takes ibm-cloud-sdk-core 3.28.3, whose
+        # python-dateutil>=3 excludes every ibm-vpc but 0.25.0, which no longer
+        # builds (it imports pkg_resources).
+        'ibm-vpc>=0.26.3',
         'ibm-platform-services>=0.48.0',
         'ibm-cos-sdk',
     ] + local_ray,
